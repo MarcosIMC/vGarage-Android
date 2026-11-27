@@ -1,5 +1,9 @@
 package com.mimc_software.vgarageandroid.vehicleDetails.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mimc_software.vgarageandroid.addVehicle.data.toUiModel
@@ -22,7 +26,7 @@ sealed class VehicleDetailsUiState {
     data class Loaded(
         val vehicleDetails: VehicleModel,
         val vehicleMaintenanceState: VehicleMaintenanceUiState,
-        val vehicleParkingState: VehicleParkingState
+        val vehicleParkingState: VehicleParkingUiState
     ) : VehicleDetailsUiState()
     object  Empty : VehicleDetailsUiState()
     data class Error(val message: String) : VehicleDetailsUiState()
@@ -35,11 +39,11 @@ sealed class VehicleMaintenanceUiState {
     object Empty : VehicleMaintenanceUiState()
 }
 
-sealed class VehicleParkingState {
-    object Idle : VehicleParkingState()
-    object Loading : VehicleParkingState()
-    object Loaded : VehicleParkingState()
-    object Empty : VehicleParkingState()
+sealed class VehicleParkingUiState {
+    object Idle : VehicleParkingUiState()
+    object Loading : VehicleParkingUiState()
+    object Loaded : VehicleParkingUiState()
+    object Empty : VehicleParkingUiState()
 }
 
 @HiltViewModel
@@ -51,6 +55,9 @@ class VehicleDetailsScreenViewModel @Inject constructor(
     val uiState: StateFlow<VehicleDetailsUiState> = _uiState
     private val _uiStateMaintenance = MutableStateFlow<VehicleMaintenanceUiState>(VehicleMaintenanceUiState.Idle)
     val uiStateMaintenance: StateFlow<VehicleMaintenanceUiState> = _uiStateMaintenance
+    private val _uiStateParking = MutableStateFlow<VehicleParkingUiState>(
+        VehicleParkingUiState.Idle)
+    val uiStateParking: StateFlow<VehicleParkingUiState> = _uiStateParking
 
     fun onGetVehicleDetails(vehicleId: String) {
         viewModelScope.launch {
@@ -69,7 +76,7 @@ class VehicleDetailsScreenViewModel @Inject constructor(
                         vehicleParkingState = uiState.value.let {
                             when (it) {
                                 is VehicleDetailsUiState.Loaded -> it.vehicleParkingState
-                                else -> VehicleParkingState.Idle
+                                else -> VehicleParkingUiState.Idle
                             }
                         }
                     )
