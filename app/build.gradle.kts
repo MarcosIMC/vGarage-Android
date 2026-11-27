@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    id("com.google.android.libraries.mapsplatform.secrets-gradle-plugin")
     id("com.google.dagger.hilt.android")
 }
 
@@ -13,7 +14,7 @@ android {
         applicationId = "com.mimc_software.vgarageandroid"
         minSdk = 31
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0"
 
         testInstrumentationRunner = "com.mimc_software.vgarageandroid.HiltTestRunner"
@@ -93,6 +94,9 @@ dependencies {
     kspTest ("com.google.dagger:hilt-compiler:2.60.1")
     testImplementation(kotlin("test"))
     testImplementation("androidx.compose.ui:ui-test-junit4:1.8.2")
-
 }
 
+secrets {
+    propertiesFileName = "secrets.properties"
+    defaultPropertiesFileName = "local.defaults.properties"
+}
