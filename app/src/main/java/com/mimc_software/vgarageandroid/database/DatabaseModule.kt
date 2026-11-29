@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.mimc_software.vgarageandroid.addGarage.data.GarageDao
 import com.mimc_software.vgarageandroid.addVehicle.data.VehicleDao
 import com.mimc_software.vgarageandroid.vehicleDetails.data.MaintenanceDao
+import com.mimc_software.vgarageandroid.vehicleDetails.data.ParkingDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -28,6 +29,11 @@ class DatabaseModule {
     @Provides
     fun provideMaintenanceDao(appDatabase: AppDatabase): MaintenanceDao {
         return appDatabase.maintenanceDao()
+    }
+
+    @Provides
+    fun provideParkingDao(appDatabase: AppDatabase): ParkingDao {
+        return appDatabase.parkingDao()
     }
 
     @Provides

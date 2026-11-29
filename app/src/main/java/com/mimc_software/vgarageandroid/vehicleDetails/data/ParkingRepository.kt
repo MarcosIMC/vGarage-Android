@@ -14,11 +14,11 @@ class ParkingRepository @Inject constructor(private val parkingDao: ParkingDao){
         return parkingDao.getParkingFrom(vehicleId)
     }
 
-    suspend fun deleteParking(vehicleId: String): Long {
+    suspend fun deleteParking(vehicleId: String): Int {
         return parkingDao.deleteParkingFrom(vehicleId)
     }
 
-    suspend fun updateParking(parkingModel: ParkingModel): Long {
+    suspend fun updateParking(parkingModel: ParkingModel): Int {
         return parkingDao.updateParking(parkingModel.parkingNumber, parkingModel.parkingColor, parkingModel.parkingFloor, parkingModel.vehicleId)
     }
 }
