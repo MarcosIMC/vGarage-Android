@@ -1,6 +1,6 @@
 package com.mimc_software.vgarageandroid.vehicleDetails.data
 
-import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.ParkingModel
+import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.ParkingFormModel
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,7 +18,13 @@ class ParkingRepository @Inject constructor(private val parkingDao: ParkingDao){
         return parkingDao.deleteParkingFrom(vehicleId)
     }
 
-    suspend fun updateParking(parkingModel: ParkingModel): Int {
-        return parkingDao.updateParking(parkingModel.parkingNumber, parkingModel.parkingColor, parkingModel.parkingFloor, parkingModel.vehicleId)
+    suspend fun updateParking(parkingFormModel: ParkingFormModel): Int {
+        return parkingDao.updateParking(
+            uid = parkingFormModel.uid,
+            vehicleId = parkingFormModel.vehicleId,
+            parkingNumber = parkingFormModel.parkingNumber,
+            parkingColor = parkingFormModel.parkingColor,
+            parkingFloor = parkingFormModel.parkingFloor
+        )
     }
 }

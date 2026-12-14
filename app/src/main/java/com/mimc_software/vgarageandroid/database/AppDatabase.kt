@@ -14,7 +14,7 @@ import com.mimc_software.vgarageandroid.vehicleDetails.data.ParkingEntity
 
 @Database(
     entities = [GarageEntity::class, VehicleEntity::class, MaintenanceEntity::class, ParkingEntity::class],
-    version = 4
+    version = 5
 )
 
 @TypeConverters(Converters::class)

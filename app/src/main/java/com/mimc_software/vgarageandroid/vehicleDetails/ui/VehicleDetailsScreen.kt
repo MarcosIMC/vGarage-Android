@@ -1,6 +1,9 @@
 package com.mimc_software.vgarageandroid.vehicleDetails.ui
 
+import android.Manifest
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,17 +14,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -29,6 +39,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -41,7 +53,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,16 +61,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.mimc_software.vgarageandroid.Navigation
 import com.mimc_software.vgarageandroid.R
+import com.mimc_software.vgarageandroid.addParking.ui.GoogleMapEmbedder
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.MaintenanceModel
 
@@ -71,12 +83,30 @@ fun VehicleDetailsScreen(
 ) {
     val uiState by vehicleDetailsScreenViewModel.uiState.collectAsState()
     val uiStateMaintenance by vehicleDetailsScreenViewModel.uiStateMaintenance.collectAsState()
+    val uiStateParking by vehicleDetailsScreenViewModel.uiStateParkingFlow.collectAsState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        vehicleDetailsScreenViewModel.checkLocationPermission()
+    }
 
-    LaunchedEffect(vehicleId) {
+    LaunchedEffect(vehicleId, selectedTab) {
+        if (selectedTab == 1 && !vehicleDetailsScreenViewModel.checkLocationPermission()) {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
         vehicleDetailsScreenViewModel.onGetVehicleDetails(vehicleId)
         vehicleDetailsScreenViewModel.onGetVehicleMaintenances(vehicleId)
+    }
+
+    LaunchedEffect(vehicleId) {
+        vehicleDetailsScreenViewModel.onGetParking(vehicleId)
     }
 
     DisposableEffect(lifecycleOwner, vehicleId) {
@@ -116,8 +146,10 @@ fun VehicleDetailsScreen(
                 .padding(paddingValues),
             uiState = uiState,
             uiStateMaintenance = uiStateMaintenance,
+            uiStateVehicleParking = uiStateParking,
             selectedTab = selectedTab,
-            onTabSelected = { selectedTab = it }
+            onTabSelected = { selectedTab = it },
+            viewModel = vehicleDetailsScreenViewModel
         )
     }
 }
@@ -188,6 +220,8 @@ fun Body(
     modifier: Modifier,
     uiState: VehicleDetailsUiState,
     uiStateMaintenance: VehicleMaintenanceUiState,
+    uiStateVehicleParking: VehicleParkingUiState,
+    viewModel: VehicleDetailsScreenViewModel,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit
 ) {
@@ -211,7 +245,9 @@ fun Body(
                 onTabSelected = onTabSelected,
                 vehicle = uiState.vehicleDetails,
                 uiState = uiState,
-                uiStateMaintenance = uiStateMaintenance
+                uiStateMaintenance = uiStateMaintenance,
+                uiStateParking = uiStateVehicleParking,
+                viewModel = viewModel
             )
         }
         is VehicleDetailsUiState.Empty -> {
@@ -237,7 +273,9 @@ fun NavigationTab(
     onTabSelected: (Int) -> Unit,
     vehicle: VehicleModel,
     uiState: VehicleDetailsUiState.Loaded,
-    uiStateMaintenance: VehicleMaintenanceUiState
+    uiStateMaintenance: VehicleMaintenanceUiState,
+    uiStateParking: VehicleParkingUiState,
+    viewModel: VehicleDetailsScreenViewModel
 ) {
     val tabs = listOf("Mantenimiento", "Estacionamiento")
     val icons = listOf(Icons.Filled.Build, Icons.Filled.Place)
@@ -259,7 +297,9 @@ fun NavigationTab(
             }
         }
         Box(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
             when (selectedTab) {
@@ -267,7 +307,11 @@ fun NavigationTab(
                     vehicle = vehicle,
                     uiState = uiStateMaintenance
                 )
-                1 -> Text("Contenido de Estacionamiento")
+                1 -> VehicleParking(
+                    vehicle = vehicle,
+                    uiState = uiStateParking,
+                    vehicleDetailViewModel = viewModel,
+                )
             }
         }
     }
@@ -289,7 +333,9 @@ fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState
         }
         is VehicleMaintenanceUiState.Loaded -> {
             Column(modifier = Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(100.dp)) {
+                Row(Modifier
+                    .fillMaxWidth()
+                    .height(100.dp)) {
                     if (vehicle.image.isNotBlank()) {
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current)
@@ -350,6 +396,107 @@ fun MaintenanceItem(maintenance: MaintenanceModel) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(maintenance.title)
             Text(maintenance.date.toString())
+        }
+    }
+}
+
+@Composable
+fun VehicleParking(
+    vehicle: VehicleModel,
+    uiState: VehicleParkingUiState,
+    vehicleDetailViewModel: VehicleDetailsScreenViewModel
+) {
+    when (uiState) {
+        VehicleParkingUiState.Idle -> { }
+        is VehicleParkingUiState.Loaded -> {
+            if (uiState.parkingData.vehicleId != vehicle.uid) return
+
+            val scrollState = rememberScrollState()
+            Column(Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(scrollState)) {
+                GoogleMapEmbedder(modifier = Modifier.weight(1f), hasLocationPermission = uiState.hasLocationPermission)
+                HorizontalDivider()
+                Row(modifier = Modifier.weight(1f)){
+                    ParkingForm(uiState, vehicleDetailViewModel)
+                }
+            }
+        }
+        VehicleParkingUiState.Loading -> CircularProgressIndicator()
+        is VehicleParkingUiState.Error -> Text("No se pudo cargar el aparcamiento.")
+    }
+}
+
+@Composable
+private fun ParkingForm(
+    state: VehicleParkingUiState.Loaded,
+    vehicleScreenViewModel: VehicleDetailsScreenViewModel,
+    modifier: Modifier = Modifier
+) {
+    val parkingDataState = state.parkingData
+
+    Card(
+        modifier = modifier.fillMaxSize(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Datos del aparcamiento",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = parkingDataState.parkingFloor,
+                    onValueChange = { vehicleScreenViewModel.onParkingFloorChange(it) },
+                    enabled = !state.isSaving,
+                    label = { Text("Planta") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = parkingDataState.parkingNumber,
+                    onValueChange = {vehicleScreenViewModel.onParkingNumberChange(it)},
+                    enabled = !state.isSaving,
+                    label = { Text("Plaza") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+            }
+
+            OutlinedTextField(
+                value = parkingDataState.parkingColor,
+                onValueChange = { vehicleScreenViewModel.onParkingColorChange(it) },
+                enabled = !state.isSaving,
+                label = { Text("Color") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            state.saveError?.let { message ->
+                Text(message, color = MaterialTheme.colorScheme.error)
+            }
+
+            Button(
+                onClick = { vehicleScreenViewModel.onSaveParking(parkingDataState.vehicleId) },
+                enabled = parkingDataState.isValid && !state.isSaving,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonColors(
+                    containerColor = colorResource(R.color.appColor),
+                    contentColor = colorResource(R.color.white),
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = Color.Transparent
+                )
+            ) {
+                Text(if (state.isSaving) "Guardando…" else "Guardar aparcamiento")
+            }
         }
     }
 }

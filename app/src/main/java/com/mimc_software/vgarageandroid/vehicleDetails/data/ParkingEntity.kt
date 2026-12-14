@@ -5,7 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import com.mimc_software.vgarageandroid.addVehicle.data.VehicleEntity
-import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.ParkingModel
+import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.ParkingFormModel
 
 @Entity(
     foreignKeys = [
@@ -22,10 +22,10 @@ data class ParkingEntity(
     @ColumnInfo (name = "vehicleId") val vehicleId: String,
     @ColumnInfo (name = "parkingNumber") val parkingNumber: String,
     @ColumnInfo (name = "parkingColor") val parkingColor: String,
-    @ColumnInfo (name = "parkingFloor") val parkingFloor: Int
+    @ColumnInfo (name = "parkingFloor") val parkingFloor: String
 )
 
-fun ParkingEntity.toUiModel() = ParkingModel(
+fun ParkingEntity.toUiModel() = ParkingFormModel(
     uid = this.uid,
     vehicleId = this.vehicleId,
     parkingNumber = this.parkingNumber,
