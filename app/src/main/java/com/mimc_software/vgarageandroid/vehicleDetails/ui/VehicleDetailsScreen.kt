@@ -1,6 +1,9 @@
 package com.mimc_software.vgarageandroid.vehicleDetails.ui
 
 import android.Manifest
+import android.content.pm.PackageManager
+import android.location.LocationListener
+import android.location.LocationManager
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,12 +67,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.CameraPositionState
+import com.google.maps.android.compose.rememberCameraPositionState
 import com.mimc_software.vgarageandroid.Navigation
 import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addParking.ui.GoogleMapEmbedder
@@ -86,6 +96,8 @@ fun VehicleDetailsScreen(
     val uiStateParking by vehicleDetailsScreenViewModel.uiStateParkingFlow.collectAsState()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val cameraPositionState = rememberCameraPositionState()
+    var hasCenteredParkingMap by rememberSaveable(vehicleId) { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
@@ -109,10 +121,23 @@ fun VehicleDetailsScreen(
         vehicleDetailsScreenViewModel.onGetParking(vehicleId)
     }
 
+    val parkingState = uiStateParking as? VehicleParkingUiState.Loaded
+    if (selectedTab == 1 && parkingState?.parkingData?.vehicleId == vehicleId &&
+        parkingState.hasLocationPermission && !hasCenteredParkingMap
+    ) {
+        ObserveInitialParkingLocation { location ->
+            if (!hasCenteredParkingMap) {
+                cameraPositionState.position = CameraPosition.fromLatLngZoom(location, 17f)
+                hasCenteredParkingMap = true
+            }
+        }
+    }
+
     DisposableEffect(lifecycleOwner, vehicleId) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 vehicleDetailsScreenViewModel.onGetVehicleMaintenances(vehicleId)
+                vehicleDetailsScreenViewModel.checkLocationPermission()
             }
         }
 
@@ -147,6 +172,7 @@ fun VehicleDetailsScreen(
             uiState = uiState,
             uiStateMaintenance = uiStateMaintenance,
             uiStateVehicleParking = uiStateParking,
+            cameraPositionState = cameraPositionState,
             selectedTab = selectedTab,
             onTabSelected = { selectedTab = it },
             viewModel = vehicleDetailsScreenViewModel
@@ -221,6 +247,7 @@ fun Body(
     uiState: VehicleDetailsUiState,
     uiStateMaintenance: VehicleMaintenanceUiState,
     uiStateVehicleParking: VehicleParkingUiState,
+    cameraPositionState: CameraPositionState,
     viewModel: VehicleDetailsScreenViewModel,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit
@@ -244,9 +271,9 @@ fun Body(
                 selectedTab = selectedTab,
                 onTabSelected = onTabSelected,
                 vehicle = uiState.vehicleDetails,
-                uiState = uiState,
                 uiStateMaintenance = uiStateMaintenance,
                 uiStateParking = uiStateVehicleParking,
+                cameraPositionState = cameraPositionState,
                 viewModel = viewModel
             )
         }
@@ -272,9 +299,9 @@ fun NavigationTab(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     vehicle: VehicleModel,
-    uiState: VehicleDetailsUiState.Loaded,
     uiStateMaintenance: VehicleMaintenanceUiState,
     uiStateParking: VehicleParkingUiState,
+    cameraPositionState: CameraPositionState,
     viewModel: VehicleDetailsScreenViewModel
 ) {
     val tabs = listOf("Mantenimiento", "Estacionamiento")
@@ -310,6 +337,7 @@ fun NavigationTab(
                 1 -> VehicleParking(
                     vehicle = vehicle,
                     uiState = uiStateParking,
+                    cameraPositionState = cameraPositionState,
                     vehicleDetailViewModel = viewModel,
                 )
             }
@@ -404,6 +432,7 @@ fun MaintenanceItem(maintenance: MaintenanceModel) {
 fun VehicleParking(
     vehicle: VehicleModel,
     uiState: VehicleParkingUiState,
+    cameraPositionState: CameraPositionState,
     vehicleDetailViewModel: VehicleDetailsScreenViewModel
 ) {
     when (uiState) {
@@ -411,20 +440,59 @@ fun VehicleParking(
         is VehicleParkingUiState.Loaded -> {
             if (uiState.parkingData.vehicleId != vehicle.uid) return
 
-            val scrollState = rememberScrollState()
-            Column(Modifier
-                .fillMaxSize()
-                .imePadding()
-                .verticalScroll(scrollState)) {
-                GoogleMapEmbedder(modifier = Modifier.weight(1f), hasLocationPermission = uiState.hasLocationPermission)
+            Column(Modifier.fillMaxSize().imePadding()) {
+                GoogleMapEmbedder(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    cameraPositionState = cameraPositionState,
+                    hasLocationPermission = uiState.hasLocationPermission
+                )
                 HorizontalDivider()
-                Row(modifier = Modifier.weight(1f)){
+                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     ParkingForm(uiState, vehicleDetailViewModel)
                 }
             }
         }
         VehicleParkingUiState.Loading -> CircularProgressIndicator()
         is VehicleParkingUiState.Error -> Text("No se pudo cargar el aparcamiento.")
+    }
+}
+
+@Composable
+private fun ObserveInitialParkingLocation(onLocation: (LatLng) -> Unit) {
+    val context = LocalContext.current
+
+    LifecycleStartEffect(context) {
+        val locationManager = context.getSystemService(LocationManager::class.java)
+        val listener = LocationListener { location ->
+            if (location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) {
+                onLocation(LatLng(location.latitude, location.longitude))
+            }
+        }
+
+        if (locationManager != null && (
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                )
+        ) {
+            val providers = if (locationManager.hasProvider(LocationManager.FUSED_PROVIDER)) {
+                listOf(LocationManager.FUSED_PROVIDER)
+            } else {
+                listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+                    .filter(locationManager::hasProvider)
+            }
+            try {
+                providers.forEach { provider ->
+                    locationManager.requestLocationUpdates(provider, 1_000L, 0f, context.mainExecutor, listener)
+                }
+            } catch (exception: SecurityException) {
+                locationManager.removeUpdates(listener)
+                Log.w("VehicleDetailsScreen", "Location permission changed during registration", exception)
+            }
+        }
+
+        onStopOrDispose { locationManager?.removeUpdates(listener) }
     }
 }
 
