@@ -2,19 +2,31 @@ package com.mimc_software.vgarageandroid.vehicleDetails.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mimc_software.vgarageandroid.addParking.service.LocationPermissionChecker
 import com.mimc_software.vgarageandroid.addVehicle.data.toUiModel
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
 import com.mimc_software.vgarageandroid.vehicleDetails.data.toUiModel
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetMaintenancesResult
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetMaintenancesUseCase
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetParkingResult
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetParkingUseCase
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetVehicleResult
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetVehicleUseCase
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.SaveParkingResult
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.SaveParkingUseCase
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.MaintenanceModel
+import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.ParkingFormModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
+import kotlin.uuid.Uuid
 
 sealed class VehicleDetailsUiState {
     object Idle : VehicleDetailsUiState()
@@ -22,7 +34,7 @@ sealed class VehicleDetailsUiState {
     data class Loaded(
         val vehicleDetails: VehicleModel,
         val vehicleMaintenanceState: VehicleMaintenanceUiState,
-        val vehicleParkingState: VehicleParkingState
+        val vehicleParkingState: VehicleParkingUiState
     ) : VehicleDetailsUiState()
     object  Empty : VehicleDetailsUiState()
     data class Error(val message: String) : VehicleDetailsUiState()
@@ -35,22 +47,74 @@ sealed class VehicleMaintenanceUiState {
     object Empty : VehicleMaintenanceUiState()
 }
 
-sealed class VehicleParkingState {
-    object Idle : VehicleParkingState()
-    object Loading : VehicleParkingState()
-    object Loaded : VehicleParkingState()
-    object Empty : VehicleParkingState()
+sealed class VehicleParkingUiState {
+    object Idle : VehicleParkingUiState()
+    object Loading : VehicleParkingUiState()
+    data class Loaded(
+        val hasLocationPermission: Boolean,
+        val parkingData: AddParkingDataUiState,
+        val isSaving: Boolean = false,
+        val saveError: String? = null
+    ) : VehicleParkingUiState()
+    data class Error(val exception: Throwable): VehicleParkingUiState()
+}
+
+data class AddParkingDataUiState(
+    val vehicleId: String,
+    val uid: String? = null,
+    val parkingFloor: String = "",
+    val parkingColor: String = "",
+    val parkingNumber: String = ""
+) {
+    val isValid: Boolean
+        get() = parkingFloor.isNotEmpty() &&
+            parkingColor.isNotEmpty() &&
+            parkingNumberPattern.matches(parkingNumber)
+
+    private companion object {
+        val parkingNumberPattern = Regex("""[\d\w]+[- ]?[\d\w]*""")
+    }
 }
 
 @HiltViewModel
 class VehicleDetailsScreenViewModel @Inject constructor(
     private val getVehicleByIdUseCase: GetVehicleUseCase,
-    private val getMaintenancesUseCase: GetMaintenancesUseCase
+    private val getMaintenancesUseCase: GetMaintenancesUseCase,
+    private val getParkingUseCase: GetParkingUseCase,
+    private val permissionChecker: LocationPermissionChecker,
+    private val saveParkingUseCase: SaveParkingUseCase
 ): ViewModel() {
     private val _uiState = MutableStateFlow<VehicleDetailsUiState>(VehicleDetailsUiState.Idle)
     val uiState: StateFlow<VehicleDetailsUiState> = _uiState
     private val _uiStateMaintenance = MutableStateFlow<VehicleMaintenanceUiState>(VehicleMaintenanceUiState.Idle)
     val uiStateMaintenance: StateFlow<VehicleMaintenanceUiState> = _uiStateMaintenance
+    private val _uiStateParkingFlow = MutableStateFlow<VehicleParkingUiState>(
+        VehicleParkingUiState.Idle)
+    val uiStateParkingFlow: StateFlow<VehicleParkingUiState> = _uiStateParkingFlow
+    private val parkingMutex = Mutex()
+    private var parkingLoadJob: Job? = null
+
+    fun onParkingFloorChange(newValue: String) {
+        updateParkingForm { it.copy(parkingFloor = newValue) }
+    }
+
+    fun onParkingColorChange(newValue: String) {
+        updateParkingForm { it.copy(parkingColor = newValue) }
+    }
+
+    fun onParkingNumberChange(newValue: String) {
+        updateParkingForm { it.copy(parkingNumber = newValue) }
+    }
+
+    private fun updateParkingForm(edit: (AddParkingDataUiState) -> AddParkingDataUiState) {
+        _uiStateParkingFlow.update { state ->
+            if (state is VehicleParkingUiState.Loaded && !state.isSaving) {
+                state.copy(parkingData = edit(state.parkingData), saveError = null)
+            } else {
+                state
+            }
+        }
+    }
 
     fun onGetVehicleDetails(vehicleId: String) {
         viewModelScope.launch {
@@ -69,7 +133,7 @@ class VehicleDetailsScreenViewModel @Inject constructor(
                         vehicleParkingState = uiState.value.let {
                             when (it) {
                                 is VehicleDetailsUiState.Loaded -> it.vehicleParkingState
-                                else -> VehicleParkingState.Idle
+                                else -> VehicleParkingUiState.Idle
                             }
                         }
                     )
@@ -95,6 +159,81 @@ class VehicleDetailsScreenViewModel @Inject constructor(
 
                 is GetMaintenancesResult.Error -> {
                     _uiStateMaintenance.value = VehicleMaintenanceUiState.Empty
+                }
+            }
+        }
+    }
+
+    fun onGetParking(vehicleId: String) {
+        parkingLoadJob?.cancel()
+        _uiStateParkingFlow.value = VehicleParkingUiState.Loading
+        parkingLoadJob = viewModelScope.launch {
+            val result = parkingMutex.withLock { getParkingUseCase(vehicleId) }
+            ensureActive()
+            _uiStateParkingFlow.value = when (result) {
+                is GetParkingResult.Success -> {
+                    val parking = result.parking
+                    VehicleParkingUiState.Loaded(
+                        hasLocationPermission = permissionChecker.hasLocationPermission(),
+                        parkingData = AddParkingDataUiState(
+                            vehicleId = vehicleId,
+                            uid = parking?.uid,
+                            parkingFloor = parking?.parkingFloor.orEmpty(),
+                            parkingColor = parking?.parkingColor.orEmpty(),
+                            parkingNumber = parking?.parkingNumber.orEmpty()
+                        )
+                    )
+                }
+
+                is GetParkingResult.Error -> {
+                    VehicleParkingUiState.Error(result.exception)
+                }
+            }
+        }
+    }
+
+    fun checkLocationPermission(): Boolean {
+        val isGranted = permissionChecker.hasLocationPermission()
+
+        _uiStateParkingFlow.update { state ->
+            when (state) {
+                is VehicleParkingUiState.Loaded -> {
+                    state.copy(hasLocationPermission = isGranted)
+                }
+                else -> state
+            }
+        }
+        return isGranted
+    }
+
+    fun onSaveParking(vehicleId: String) {
+        val state = _uiStateParkingFlow.value as? VehicleParkingUiState.Loaded ?: return
+        val form = state.parkingData
+        if (form.vehicleId != vehicleId || !form.isValid || state.isSaving) return
+
+        val parking = ParkingFormModel(
+            uid = form.uid ?: Uuid.random().toString(),
+            vehicleId = form.vehicleId,
+            parkingNumber = form.parkingNumber,
+            parkingColor = form.parkingColor,
+            parkingFloor = form.parkingFloor
+        )
+        _uiStateParkingFlow.value = state.copy(isSaving = true, saveError = null)
+        viewModelScope.launch {
+            val result = parkingMutex.withLock { saveParkingUseCase(parking, isNew = form.uid == null) }
+            _uiStateParkingFlow.update { current ->
+                if (current !is VehicleParkingUiState.Loaded || !current.isSaving || current.parkingData != form) {
+                    return@update current
+                }
+                when (result) {
+                    SaveParkingResult.Success -> current.copy(
+                        parkingData = form.copy(uid = parking.uid),
+                        isSaving = false
+                    )
+                    is SaveParkingResult.Error -> current.copy(
+                        isSaving = false,
+                        saveError = "No se pudo guardar el aparcamiento."
+                    )
                 }
             }
         }
