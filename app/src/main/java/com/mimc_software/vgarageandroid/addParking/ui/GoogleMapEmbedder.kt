@@ -7,13 +7,11 @@ import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.GoogleMapComposable
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.rememberCameraPositionState
 
 @Composable
 fun GoogleMapEmbedder(
     modifier: Modifier = Modifier,
-    cameraPositionState: CameraPositionState =
-        rememberCameraPositionState(),
+    cameraPositionState: CameraPositionState,
     hasLocationPermission: Boolean = false,
     content: @Composable @GoogleMapComposable () -> Unit = {}
 ) {
