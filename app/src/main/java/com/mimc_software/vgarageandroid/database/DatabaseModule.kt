@@ -6,6 +6,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.mimc_software.vgarageandroid.addGarage.data.GarageDao
 import com.mimc_software.vgarageandroid.addVehicle.data.VehicleDao
+import com.mimc_software.vgarageandroid.vehicleDetails.data.LocationDao
 import com.mimc_software.vgarageandroid.vehicleDetails.data.MaintenanceDao
 import com.mimc_software.vgarageandroid.vehicleDetails.data.ParkingDao
 import dagger.Module
@@ -37,6 +38,19 @@ private val migration4To5 = object : Migration(4, 5) {
     }
 }
 
+private val migration5To6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE LocationEntity (
+                vehicleId TEXT NOT NULL PRIMARY KEY,
+                latitude REAL NOT NULL,
+                longitude REAL NOT NULL,
+                FOREIGN KEY(vehicleId) REFERENCES VehicleEntity(uid) ON DELETE CASCADE
+            )
+        """.trimIndent())
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 class DatabaseModule {
@@ -61,10 +75,15 @@ class DatabaseModule {
     }
 
     @Provides
+    fun provideLocationDao(appDatabase: AppDatabase): LocationDao {
+        return appDatabase.locationDao()
+    }
+
+    @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext appContext: Context): AppDatabase {
         return Room.databaseBuilder(appContext, AppDatabase::class.java, "vGarage")
-            .addMigrations(migration4To5)
+            .addMigrations(migration4To5, migration5To6)
             .build()
     }
 }

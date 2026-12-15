@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import com.mimc_software.vgarageandroid.addGarage.data.GarageDao
 import com.mimc_software.vgarageandroid.addVehicle.data.VehicleDao
+import com.mimc_software.vgarageandroid.vehicleDetails.data.LocationDao
+import com.mimc_software.vgarageandroid.vehicleDetails.data.MaintenanceDao
+import com.mimc_software.vgarageandroid.vehicleDetails.data.ParkingDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,6 +29,15 @@ class TestDatabaseModule {
     fun provideVehicleDao(appDatabase: AppDatabase): VehicleDao {
         return appDatabase.vehicleDao()
     }
+
+    @Provides
+    fun provideLocationDao(appDatabase: AppDatabase): LocationDao = appDatabase.locationDao()
+
+    @Provides
+    fun provideMaintenanceDao(appDatabase: AppDatabase): MaintenanceDao = appDatabase.maintenanceDao()
+
+    @Provides
+    fun provideParkingDao(appDatabase: AppDatabase): ParkingDao = appDatabase.parkingDao()
 
     @Provides
     @Singleton

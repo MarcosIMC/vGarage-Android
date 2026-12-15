@@ -1,9 +1,14 @@
 package com.mimc_software.vgarageandroid.vehicleDetails.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +50,10 @@ import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -55,8 +64,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,18 +77,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.CameraPositionState
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.mimc_software.vgarageandroid.Navigation
 import com.mimc_software.vgarageandroid.R
@@ -85,6 +100,12 @@ import com.mimc_software.vgarageandroid.addParking.ui.GoogleMapEmbedder
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.MaintenanceModel
 
+private val locationPermissions = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION
+)
+
+@SuppressLint("LocalContextGetResourceValueCall")
 @Composable
 fun VehicleDetailsScreen(
     navigationController: NavHostController,
@@ -94,24 +115,61 @@ fun VehicleDetailsScreen(
     val uiState by vehicleDetailsScreenViewModel.uiState.collectAsState()
     val uiStateMaintenance by vehicleDetailsScreenViewModel.uiStateMaintenance.collectAsState()
     val uiStateParking by vehicleDetailsScreenViewModel.uiStateParkingFlow.collectAsState()
+    val saveLocationState by vehicleDetailsScreenViewModel.saveLocationState.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
     val cameraPositionState = rememberCameraPositionState()
     var hasCenteredParkingMap by rememberSaveable(vehicleId) { mutableStateOf(false) }
+    var awaitingSavePermission by rememberSaveable(vehicleId) { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        vehicleDetailsScreenViewModel.checkLocationPermission()
+        val isGranted = vehicleDetailsScreenViewModel.checkLocationPermission()
+        if (awaitingSavePermission) {
+            awaitingSavePermission = false
+            if (isGranted) {
+                vehicleDetailsScreenViewModel.onSaveLocation(vehicleId)
+            } else {
+                vehicleDetailsScreenViewModel.onSaveLocationPermissionDenied()
+            }
+        }
+    }
+
+    LaunchedEffect(saveLocationState.message) {
+        saveLocationState.message?.let { message ->
+            val permissionDenied = message == R.string.parking_location_permission_denied
+            val actionLabel = if (permissionDenied) {
+                context.getString(R.string.parking_location_open_settings)
+            } else {
+                null
+            }
+            val result = snackbarHostState.showSnackbar(
+                message = context.getString(message),
+                actionLabel = actionLabel,
+                duration = if (permissionDenied) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null)
+                )
+                try {
+                    context.startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    snackbarHostState.showSnackbar(context.getString(R.string.parking_location_settings_unavailable))
+                }
+            }
+            vehicleDetailsScreenViewModel.onLocationMessageShown()
+        }
     }
 
     LaunchedEffect(vehicleId, selectedTab) {
-        if (selectedTab == 1 && !vehicleDetailsScreenViewModel.checkLocationPermission()) {
-            permissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-                )
-            )
+        if (selectedTab == 1 && !awaitingSavePermission &&
+            !vehicleDetailsScreenViewModel.checkLocationPermission()
+        ) {
+            permissionLauncher.launch(locationPermissions)
         }
         vehicleDetailsScreenViewModel.onGetVehicleDetails(vehicleId)
         vehicleDetailsScreenViewModel.onGetVehicleMaintenances(vehicleId)
@@ -148,6 +206,7 @@ fun VehicleDetailsScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             AppBar(
                 vehicleName = when(uiState) {
@@ -161,7 +220,16 @@ fun VehicleDetailsScreen(
             FabAdd(
                 navigationController = navigationController,
                 vehicleId = vehicleId,
-                selectedTab = selectedTab
+                selectedTab = selectedTab,
+                isSavingLocation = saveLocationState.isSaving || awaitingSavePermission,
+                onSaveLocation = {
+                    if (vehicleDetailsScreenViewModel.checkLocationPermission()) {
+                        vehicleDetailsScreenViewModel.onSaveLocation(vehicleId)
+                    } else if (!awaitingSavePermission) {
+                        awaitingSavePermission = true
+                        permissionLauncher.launch(locationPermissions)
+                    }
+                }
             )
         }
     ) { paddingValues ->
@@ -214,30 +282,36 @@ fun AppBar(vehicleName: String, navigationController: NavHostController) {
 fun FabAdd(
     navigationController: NavHostController,
     vehicleId: String,
-    selectedTab: Int
+    selectedTab: Int,
+    isSavingLocation: Boolean,
+    onSaveLocation: () -> Unit
 ) {
     FloatingActionButton(
         onClick = {
             when (selectedTab) {
                 0 -> navigationController.navigate(Navigation.AddMaintenance.createRoute(vehicleId))
-                1 -> navigationController.navigate("addParking/$vehicleId")
+                1 -> if (!isSavingLocation) onSaveLocation()
             }
         },
         containerColor = colorResource(R.color.appColor),
         contentColor = colorResource(R.color.textWhite)
     ) {
-        Icon(
-            imageVector = when (selectedTab) {
-                0 -> Icons.Filled.Build
-                1 -> Icons.Filled.Place
-                else -> Icons.Filled.Add
-            },
-            contentDescription = when (selectedTab) {
-                0 -> "Añadir mantenimiento"
-                1 -> "Añadir estacionamiento"
-                else -> "Añadir"
-            }
-        )
+        if (selectedTab == 1 && isSavingLocation) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
+        } else {
+            Icon(
+                imageVector = when (selectedTab) {
+                    0 -> Icons.Filled.Build
+                    1 -> Icons.Filled.Place
+                    else -> Icons.Filled.Add
+                },
+                contentDescription = when (selectedTab) {
+                    0 -> "Añadir mantenimiento"
+                    1 -> stringResource(R.string.parking_location_action)
+                    else -> "Añadir"
+                }
+            )
+        }
     }
 }
 
@@ -440,12 +514,26 @@ fun VehicleParking(
         is VehicleParkingUiState.Loaded -> {
             if (uiState.parkingData.vehicleId != vehicle.uid) return
 
+            val savedLocation by remember(vehicle.uid, vehicleDetailViewModel) {
+                vehicleDetailViewModel.observeSavedLocation(vehicle.uid)
+            }.collectAsStateWithLifecycle(initialValue = null)
+
             Column(Modifier.fillMaxSize().imePadding()) {
                 GoogleMapEmbedder(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     cameraPositionState = cameraPositionState,
                     hasLocationPermission = uiState.hasLocationPermission
-                )
+                ) {
+                    savedLocation?.let { location ->
+                        val position = LatLng(location.latitude, location.longitude)
+                        key(position) {
+                            Marker(
+                                state = remember { MarkerState(position) },
+                                title = stringResource(R.string.parking_location_marker)
+                            )
+                        }
+                    }
+                }
                 HorizontalDivider()
                 Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     ParkingForm(uiState, vehicleDetailViewModel)

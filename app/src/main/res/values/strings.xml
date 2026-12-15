@@ -6,4 +6,12 @@
     <string name="problem_statement_forgot_parking">¿Dónde aparqué?</string>
     <string name="slogan_app">Despreocúpate de tus vehículos, nosotros nos encargamos.</string>
     <string name="button_add_garage">Abrir un nuevo garaje</string>
+    <string name="parking_location_action">Guardar ubicación del aparcamiento</string>
+    <string name="parking_location_saved">Ubicación del aparcamiento guardada.</string>
+    <string name="parking_location_permission_denied">Se necesita permiso de ubicación para guardar dónde has aparcado.</string>
+    <string name="parking_location_open_settings">Ir a ajustes</string>
+    <string name="parking_location_settings_unavailable">No se pudieron abrir los ajustes de la aplicación.</string>
+    <string name="parking_location_unavailable">No se pudo obtener la ubicación actual.</string>
+    <string name="parking_location_save_error">No se pudo guardar la ubicación del aparcamiento.</string>
+    <string name="parking_location_marker">Aparcamiento guardado</string>
 </resources>

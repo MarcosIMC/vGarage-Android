@@ -12,4 +12,9 @@ abstract class PermissionModule {
     abstract fun bindLocationPermissionChecker(
         implementation: AndroidLocationPermissionChecker
     ): LocationPermissionChecker
+
+    @Binds
+    abstract fun bindCurrentLocationProvider(
+        implementation: AndroidCurrentLocationProvider
+    ): CurrentLocationProvider
 }

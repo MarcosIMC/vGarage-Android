@@ -2,6 +2,7 @@ package com.mimc_software.vgarageandroid.vehicleDetails.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addParking.service.LocationPermissionChecker
 import com.mimc_software.vgarageandroid.addVehicle.data.toUiModel
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
@@ -12,6 +13,9 @@ import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetParkingResult
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetParkingUseCase
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetVehicleResult
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetVehicleUseCase
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.ObserveSavedLocationUseCase
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.SaveLocationResult
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.SaveLocationUseCase
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.SaveParkingResult
 import com.mimc_software.vgarageandroid.vehicleDetails.domain.SaveParkingUseCase
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.MaintenanceModel
@@ -59,6 +63,8 @@ sealed class VehicleParkingUiState {
     data class Error(val exception: Throwable): VehicleParkingUiState()
 }
 
+data class SaveLocationUiState(val isSaving: Boolean = false, val message: Int? = null)
+
 data class AddParkingDataUiState(
     val vehicleId: String,
     val uid: String? = null,
@@ -82,7 +88,9 @@ class VehicleDetailsScreenViewModel @Inject constructor(
     private val getMaintenancesUseCase: GetMaintenancesUseCase,
     private val getParkingUseCase: GetParkingUseCase,
     private val permissionChecker: LocationPermissionChecker,
-    private val saveParkingUseCase: SaveParkingUseCase
+    private val saveParkingUseCase: SaveParkingUseCase,
+    private val saveLocationUseCase: SaveLocationUseCase,
+    private val observeSavedLocationUseCase: ObserveSavedLocationUseCase
 ): ViewModel() {
     private val _uiState = MutableStateFlow<VehicleDetailsUiState>(VehicleDetailsUiState.Idle)
     val uiState: StateFlow<VehicleDetailsUiState> = _uiState
@@ -91,6 +99,8 @@ class VehicleDetailsScreenViewModel @Inject constructor(
     private val _uiStateParkingFlow = MutableStateFlow<VehicleParkingUiState>(
         VehicleParkingUiState.Idle)
     val uiStateParkingFlow: StateFlow<VehicleParkingUiState> = _uiStateParkingFlow
+    private val _saveLocationState = MutableStateFlow(SaveLocationUiState())
+    val saveLocationState: StateFlow<SaveLocationUiState> = _saveLocationState
     private val parkingMutex = Mutex()
     private var parkingLoadJob: Job? = null
 
@@ -238,4 +248,33 @@ class VehicleDetailsScreenViewModel @Inject constructor(
             }
         }
     }
+
+    fun onSaveLocation(vehicleId: String) {
+        if (_saveLocationState.value.isSaving) return
+
+        _saveLocationState.value = SaveLocationUiState(isSaving = true)
+        viewModelScope.launch {
+            try {
+                val message = when (saveLocationUseCase(vehicleId)) {
+                    SaveLocationResult.Success -> R.string.parking_location_saved
+                    SaveLocationResult.PermissionDenied -> R.string.parking_location_permission_denied
+                    SaveLocationResult.LocationUnavailable -> R.string.parking_location_unavailable
+                    is SaveLocationResult.PersistenceError -> R.string.parking_location_save_error
+                }
+                _saveLocationState.value = SaveLocationUiState(message = message)
+            } finally {
+                _saveLocationState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    fun onSaveLocationPermissionDenied() {
+        _saveLocationState.update { it.copy(message = R.string.parking_location_permission_denied) }
+    }
+
+    fun onLocationMessageShown() {
+        _saveLocationState.update { it.copy(message = null) }
+    }
+
+    fun observeSavedLocation(vehicleId: String) = observeSavedLocationUseCase(vehicleId)
 }
