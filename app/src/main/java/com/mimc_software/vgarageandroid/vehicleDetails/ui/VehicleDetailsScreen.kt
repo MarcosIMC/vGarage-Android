@@ -171,11 +171,10 @@ fun VehicleDetailsScreen(
         ) {
             permissionLauncher.launch(locationPermissions)
         }
-        vehicleDetailsScreenViewModel.onGetVehicleDetails(vehicleId)
-        vehicleDetailsScreenViewModel.onGetVehicleMaintenances(vehicleId)
     }
 
     LaunchedEffect(vehicleId) {
+        vehicleDetailsScreenViewModel.onGetVehicleDetails(vehicleId)
         vehicleDetailsScreenViewModel.onGetParking(vehicleId)
     }
 
