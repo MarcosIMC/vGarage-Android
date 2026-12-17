@@ -23,10 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import java.text.SimpleDateFormat
 import java.time.LocalDate
-import java.util.Date
-import java.util.Locale
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+private val dateFormatter = DateTimeFormatter.ofPattern("MM/dd/uuuu")
 
 @Composable
 fun DatePickerFieldToModal(
@@ -40,7 +41,7 @@ fun DatePickerFieldToModal(
     var showModal by remember { mutableStateOf(false) }
 
     OutlinedTextField(
-        value = value?.let { convertMillisToDate(it.toEpochDay()) } ?: "",
+        value = value?.format(dateFormatter).orEmpty(),
         onValueChange = {},
         label = { Text(label) },
         placeholder = { Text("MM/DD/YYYY") },
@@ -70,6 +71,7 @@ fun DatePickerFieldToModal(
 
     if (showModal) {
         DatePickerModal(
+            initialDate = value,
             onDateSelected = { onValueChange(it) },
             onDismiss = { showModal = false }
         )
@@ -79,10 +81,13 @@ fun DatePickerFieldToModal(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DatePickerModal(
+    initialDate: LocalDate?,
     onDateSelected: (LocalDate?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val datePickerState = rememberDatePickerState()
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+    )
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -102,9 +107,4 @@ fun DatePickerModal(
     ) {
         DatePicker(state = datePickerState)
     }
-}
-
-fun convertMillisToDate(millis: Long): String {
-    val formatter = SimpleDateFormat("MM/dd/yyyy", Locale.getDefault())
-    return formatter.format(Date(millis))
 }

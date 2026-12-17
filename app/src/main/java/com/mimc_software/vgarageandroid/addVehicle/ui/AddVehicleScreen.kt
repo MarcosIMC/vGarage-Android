@@ -8,7 +8,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,16 +19,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +44,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -64,47 +71,75 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import androidx.navigation.NavHostController
 import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.ui.theme.customComponents.CustomOutlinedTextField
 import com.mimc_software.vgarageandroid.ui.theme.customComponents.DatePickerFieldToModal
 import androidx.core.net.toUri
-import com.mimc_software.vgarageandroid.Navigation
-import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
 import com.mimc_software.vgarageandroid.ui.theme.customComponents.galleryLauncher
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
+import java.io.IOException
 
 @Composable
 fun AddVehicle(
-    modifier: Modifier,
-    navigationController: NavHostController,
     addVehicleViewModel: AddVehicleViewModel,
-    garageId: String
+    onBack: () -> Unit,
+    onSaved: (String) -> Unit
 ) {
     val state by addVehicleViewModel.uiState.collectAsState()
+    val formStatus by addVehicleViewModel.formStatus.collectAsState()
+    val isEditing = addVehicleViewModel.isEditing
 
-    // Set garageId when composable is launched
-    LaunchedEffect(garageId) {
-        addVehicleViewModel._onGarageIdChange(garageId)
+    LaunchedEffect(formStatus) {
+        val saved = formStatus as? AddVehicleUiState.Saved
+        if (saved != null) onSaved(saved.message)
     }
 
-    AppBar(navigationController)
-    Body(modifier, addVehicleViewModel, state, navigationController)
+    Column(Modifier.fillMaxSize()) {
+        AppBar(isEditing, onBack)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                )
+        ) {
+            when (val status = formStatus) {
+                AddVehicleUiState.Loading, is AddVehicleUiState.Saved -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                is AddVehicleUiState.Unavailable -> {
+                    Text(
+                        text = status.message,
+                        modifier = Modifier.padding(20.dp),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                is AddVehicleUiState.Ready, AddVehicleUiState.Saving -> {
+                    Body(
+                        addVehicleViewModel = addVehicleViewModel,
+                        state = state,
+                        saving = status == AddVehicleUiState.Saving,
+                        saveError = (status as? AddVehicleUiState.Ready)?.saveError
+                    )
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppBar(navigationController: NavHostController) {
+private fun AppBar(isEditing: Boolean, onBack: () -> Unit) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = colorResource(R.color.appColor),
             titleContentColor = colorResource(R.color.textWhite)
         ),
-        title = { Text("Nuevo vehículo") },
+        title = { Text(if (isEditing) "Editar vehículo" else "Nuevo vehículo") },
         navigationIcon = {
             IconButton(
-                onClick = { navigationController.navigate("main") },
+                onClick = onBack,
                 colors = IconButtonColors(
                     containerColor = Color.Transparent,
                     contentColor = colorResource(R.color.textWhite),
@@ -114,7 +149,7 @@ fun AppBar(navigationController: NavHostController) {
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Default.ArrowBack,
-                    contentDescription = "Vuelta a main"
+                    contentDescription = "Volver"
                 )
             }
         }
@@ -122,11 +157,11 @@ fun AppBar(navigationController: NavHostController) {
 }
 
 @Composable
-fun Body(
-    modifier: Modifier,
+private fun Body(
     addVehicleViewModel: AddVehicleViewModel,
     state: AddVehicleDataUiState,
-    navigationController: NavHostController
+    saving: Boolean,
+    saveError: String?
 ) {
     val galleryLauncher = galleryLauncher { uri ->
         if (uri != null) {
@@ -135,21 +170,22 @@ fun Body(
     }
 
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(20.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             LoadImageVehicle(
                 imageUriString = state.vehicleImage,
-                modifier = modifier.size(120.dp),
-                addVehicleViewModel
+                modifier = Modifier.size(120.dp),
+                addVehicleViewModel = addVehicleViewModel
             )
 
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(
-                modifier,
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -178,7 +214,7 @@ fun Body(
 
         HorizontalDivider(Modifier, DividerDefaults.Thickness, colorResource(R.color.appColor))
 
-        AddVehicleForm(modifier, addVehicleViewModel, state, navigationController)
+        AddVehicleForm(addVehicleViewModel, state, saving, saveError)
     }
 }
 
@@ -211,11 +247,14 @@ fun LoadImageVehicle(
         if (!imageUriString.isNullOrEmpty()) {
             val context = LocalContext.current
             val bitmap = remember(imageUriString) {
-                // Convertimos la URI String a Uri
-                val uri = imageUriString.toUri()
-                // Decodificamos a Bitmap desde ContentResolver
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    BitmapFactory.decodeStream(inputStream)
+                try {
+                    context.contentResolver.openInputStream(imageUriString.toUri())?.use { input ->
+                        BitmapFactory.decodeStream(input)
+                    }
+                } catch (_: IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
                 }
             }
 
@@ -247,33 +286,13 @@ fun LoadImageVehicle(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalUuidApi::class)
 @Composable
-fun AddVehicleForm(
-    modifier: Modifier,
+private fun AddVehicleForm(
     addVehicleViewModel: AddVehicleViewModel,
     state: AddVehicleDataUiState,
-    navigationController: NavHostController
+    saving: Boolean,
+    saveError: String?
 ) {
-    val uiEvent by addVehicleViewModel.uiEvent.collectAsState(initial = null)
-
-    LaunchedEffect(uiEvent) {
-        when(uiEvent) {
-            is AddVehicleUiEvent.NavigationToMain -> {
-                navigationController.navigate(Navigation.Main.route) {
-                    popUpTo(Navigation.Main.route) {
-                        inclusive = true
-                    }
-                }
-
-                navigationController.currentBackStackEntry
-                    ?.savedStateHandle
-                    ?.set("feedbackMessage", "El vehículo se añadió correctamente.")
-            }
-            else -> Unit
-        }
-    }
-
     var vehicleNameFieldIsTouched by rememberSaveable { mutableStateOf(false) }
     var vehicleModelFieldIsTouched by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
@@ -336,7 +355,7 @@ fun AddVehicleForm(
     )
 
     Row(
-        modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -362,31 +381,19 @@ fun AddVehicleForm(
         value = state.vehicleOthers,
         onValueChange = { addVehicleViewModel._onVehicleOthersChange(it) },
         label = { Text("Notas") },
-        modifier = Modifier
-            .fillMaxWidth()
-            .fillMaxHeight(0.6f),
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 3,
         colors = CustomOutlinedTextField.outlinedTextFieldColorsForm(),
     )
 
+    if (saveError != null) {
+        Text(saveError, color = MaterialTheme.colorScheme.error)
+    }
+
     FilledTonalButton(
-        onClick = {
-            Log.d("AddVehicleScreen", "Creating vehicle with garageId: ${state.garageId}")
-            val newVehicle = VehicleModel(
-                uid = Uuid.random().toString(),
-                brand = state.vehicleName,
-                model = state.vehicleBrand,
-                year = state.vehicleYear,
-                revision = state.vehicleRevision,
-                image = state.vehicleImage ?: "",
-                others = state.vehicleOthers,
-                displayName = "${state.vehicleName} ${state.vehicleBrand}",
-                garageId = state.garageId
-            )
-            Log.d("AddVehicleScreen", "Vehicle created with garageId: ${newVehicle.garageId}")
-            addVehicleViewModel.onAddVehicle(newVehicle)
-        },
-        modifier.fillMaxWidth(),
-        enabled = addVehicleViewModel.validateForm(),
+        onClick = addVehicleViewModel::onSave,
+        Modifier.fillMaxWidth(),
+        enabled = !saving && addVehicleViewModel.validateForm(),
         colors = ButtonColors(
             containerColor = colorResource(R.color.appColor),
             contentColor = colorResource(R.color.white),
@@ -400,9 +407,15 @@ fun AddVehicleForm(
         ) {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.save_24px),
-                contentDescription = "Añadir vehículo"
+                contentDescription = null
             )
-            Text("Añadir vehículo")
+            Text(
+                when {
+                    saving -> "Guardando…"
+                    addVehicleViewModel.isEditing -> "Guardar cambios"
+                    else -> "Añadir vehículo"
+                }
+            )
         }
     }
 }

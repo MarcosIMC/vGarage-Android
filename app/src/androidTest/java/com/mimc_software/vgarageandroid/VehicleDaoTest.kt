@@ -5,11 +5,16 @@ import androidx.test.core.app.ApplicationProvider
 import com.mimc_software.vgarageandroid.addGarage.data.GarageDao
 import com.mimc_software.vgarageandroid.database.AppDatabase
 import com.mimc_software.vgarageandroid.addVehicle.data.VehicleDao
+import com.mimc_software.vgarageandroid.addVehicle.data.VehicleEntity
 import com.mimc_software.vgarageandroid.addVehicle.data.VehicleRepository
 import com.mimc_software.vgarageandroid.addVehicle.domain.AddVehicleResult
 import com.mimc_software.vgarageandroid.addVehicle.domain.AddVehicleUseCase
+import com.mimc_software.vgarageandroid.addVehicle.domain.UpdateVehicleUseCase
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
@@ -53,5 +58,28 @@ class VehicleDaoTest {
             )
         )
         assert(result is AddVehicleResult.Success)
+    }
+
+    @Test
+    fun updateKeepsOriginalVehicleAndDoesNotInsertMissingVehicle() = runBlocking {
+        val updateVehicle = UpdateVehicleUseCase(VehicleRepository(vehicleDao))
+        val original = VehicleEntity(
+            uid = "vehicle-1",
+            brand = "Toyota",
+            model = "Corolla",
+            year = LocalDate.of(2020, 1, 1),
+            revision = null,
+            image = null,
+            others = null,
+            garageId = "garage-1"
+        )
+        val edited = original.copy(others = "Revisión programada")
+
+        assertFalse(updateVehicle(edited))
+        vehicleDao.addVehicle(original)
+        assertTrue(updateVehicle(edited))
+
+        assertEquals(edited, vehicleDao.getVehicleBy(original.uid))
+        assertEquals(listOf(edited), vehicleDao.getVehiclesFrom(original.garageId))
     }
 }

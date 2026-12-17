@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 
 @Dao
 interface VehicleDao {
@@ -13,6 +14,9 @@ interface VehicleDao {
 
     @Insert
     suspend fun addVehicle(vehicle: VehicleEntity): Long
+
+    @Update
+    suspend fun updateVehicle(vehicle: VehicleEntity): Int
 
     @Transaction
     @Query("SELECT * FROM VehicleEntity WHERE uid = :vehicleId")
