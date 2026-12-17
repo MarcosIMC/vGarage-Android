@@ -15,7 +15,10 @@ sealed class Navigation(val route:String) {
     object VehicleDetails: Navigation("vehicleDetails/{vehicleId}") {
         fun createRoute(vehicleId: String) = "vehicleDetails/$vehicleId"
     }
-    object AddMaintenance: Navigation("addMaintenance/{vehicleId}") {
-        fun createRoute(vehicleId: String) = "addMaintenance/$vehicleId"
+    object AddMaintenance: Navigation("addMaintenance/{vehicleId}?maintenanceId={maintenanceId}") {
+        fun createRoute(vehicleId: String, maintenanceId: String?): String {
+            val baseRoute = "addMaintenance/${Uri.encode(vehicleId)}"
+            return if (maintenanceId == null) baseRoute else "$baseRoute?maintenanceId=${Uri.encode(maintenanceId)}"
+        }
     }
 }
