@@ -14,4 +14,7 @@
     <string name="parking_location_unavailable">No se pudo obtener la ubicación actual.</string>
     <string name="parking_location_save_error">No se pudo guardar la ubicación del aparcamiento.</string>
     <string name="parking_location_marker">Aparcamiento guardado</string>
+
+    <!-- Maintenance Details text -->
+    <string name="empty_maintenance_data_text">No hay mantenimientos aún para este vehículo.</string>
 </resources>
