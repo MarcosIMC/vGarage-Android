@@ -75,18 +75,23 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.padding(innerPadding),
                                     navigationController,
                                     addGarageScreenViewModel,
-                                    onNavigateToMain = { navigationController.navigate(Navigation.Main.route) }
+                                    onNavigateToMain = { garage ->
+                                        mainActivityViewModel.onGarageCreated(garage)
+                                        navigationController.navigate(Navigation.Main.route) {
+                                            popUpTo(Navigation.Landing.route) { inclusive = true }
+                                        }
+                                    }
                                 )
                             }
                             composable(Navigation.Main.route) {
-                                MainScreen(
-                                    Modifier.padding(
-                                        innerPadding
-                                    ),
-                                    navigationController,
-                                    mainScreenViewModel,
-                                    mainActivityViewModel.activeGarage
-                                )
+                                mainActivityViewModel.activeGarage?.let { garage ->
+                                    MainScreen(
+                                        Modifier.padding(innerPadding),
+                                        navigationController,
+                                        mainScreenViewModel,
+                                        garage
+                                    )
+                                }
                             }
                             composable(
                                 Navigation.AddVehicle.route,
