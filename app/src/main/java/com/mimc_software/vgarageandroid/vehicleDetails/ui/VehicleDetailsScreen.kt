@@ -350,16 +350,7 @@ fun Body(
                 viewModel = viewModel
             )
         }
-        is VehicleDetailsUiState.Empty -> {
-            Log.d("MainScreen","Dentro del error empty")
-            Column(
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = modifier
-            ) {
-                Text("No se pudo cargar los datos de su vehículo, inténtelo de nuevo más tarde")
-            }
-        }
+        is VehicleDetailsUiState.Empty -> { }
         is VehicleDetailsUiState.Error -> {
             Text("Error: ${uiState.message}")
         }
@@ -420,53 +411,19 @@ fun NavigationTab(
 
 @Composable
 fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState) {
-    when (uiState) {
-        is VehicleMaintenanceUiState.Idle -> {
-
-        }
-        is VehicleMaintenanceUiState.Loading -> {
-            Column(
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-            }
-        }
-        is VehicleMaintenanceUiState.Loaded -> {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(Modifier
-                    .fillMaxWidth()
-                    .height(100.dp)) {
-                    if (vehicle.image.isNotBlank()) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(vehicle.image)
-                                .crossfade(true)
-                                .build(),
-                            modifier = Modifier
-                                .size(120.dp)
-                                .clip(RoundedCornerShape(8.dp)),
-                            contentScale = ContentScale.Crop,
-                            contentDescription = "Vehicle Image",
-                        )
-                    } else {
-                        Spacer(modifier = Modifier.size(60.dp))
-                    }
-
-                    Spacer(modifier = Modifier.padding(16.dp))
-                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Año: ${vehicle.year}")
-                        Text("ITV: ${vehicle.revision}")
-
-                        IconButton(onClick = { /* Acción para mostrar notas */ }) {
-                            Icon(
-                                imageVector = Icons.Filled.Info,
-                                contentDescription = "Notas",
-                                tint = colorResource(R.color.appColor)
-                            )
-                        }
-                    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        LoadHeaderDataVehicle(vehicle)
+        when (uiState) {
+            is VehicleMaintenanceUiState.Idle -> { }
+            is VehicleMaintenanceUiState.Loading -> {
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CircularProgressIndicator()
                 }
+            }
+            is VehicleMaintenanceUiState.Loaded -> {
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
@@ -477,9 +434,53 @@ fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState
                     }
                 }
             }
+            is VehicleMaintenanceUiState.Empty -> {
+                Row (
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.empty_maintenance_data_text))
+                }
+            }
         }
-        is VehicleMaintenanceUiState.Empty -> {
+    }
+}
 
+@Composable
+fun LoadHeaderDataVehicle(vehicle: VehicleModel) {
+    Row(Modifier
+        .fillMaxWidth()
+        .height(100.dp),
+        horizontalArrangement = Arrangement.Start) {
+        if (vehicle.image.isNotBlank()) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(vehicle.image)
+                    .crossfade(true)
+                    .build(),
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Crop,
+                contentDescription = "Vehicle Image",
+            )
+        } else {
+            Spacer(modifier = Modifier.size(60.dp))
+        }
+
+        Spacer(modifier = Modifier.padding(16.dp))
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Año: ${vehicle.year}")
+            Text("ITV: ${vehicle.revision}")
+
+            IconButton(onClick = { /* Acción para mostrar notas */ }) {
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = "Notas",
+                    tint = colorResource(R.color.appColor)
+                )
+            }
         }
     }
 }
