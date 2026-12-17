@@ -5,8 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +29,8 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -50,6 +55,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.mimc_software.vgarageandroid.Navigation
@@ -67,10 +73,12 @@ fun MainScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val uiState by mainScreenViewModel.uiState.collectAsState()
+    val backStackEntry by navigationController.currentBackStackEntryAsState()
 
-    LaunchedEffect(activeGarage.uid, navigationController.currentBackStackEntry) {
-        Log.d("MainScreen", "Garage ID: ${activeGarage.uid}")
-        mainScreenViewModel.onGetVehicles(activeGarage.uid)
+    LaunchedEffect(activeGarage.uid, backStackEntry) {
+        if (backStackEntry?.destination?.route == Navigation.Main.route) {
+            mainScreenViewModel.onGetVehicles(activeGarage.uid)
+        }
     }
 
     val feedbackMessage by mainScreenViewModel.feedbackMessage.collectAsState()
@@ -91,7 +99,8 @@ fun MainScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
             uiState = uiState,
-            navigationController = navigationController
+            navigationController = navigationController,
+            activeGarage
         )
     }
 }
@@ -100,7 +109,7 @@ fun FabAdd(navigationController: NavHostController, garageId: String?) {
     FloatingActionButton(
         onClick = {
             garageId?.let {
-                navigationController.navigate("addVehicle/$it")
+                navigationController.navigate(Navigation.AddVehicle.createRoute(it))
             }
         },
         containerColor = colorResource(R.color.appColor),
@@ -111,7 +120,7 @@ fun FabAdd(navigationController: NavHostController, garageId: String?) {
 }
 
 @Composable
-fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: NavHostController) {
+fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: NavHostController, activeGarage: GarageModel) {
     when(uiState) {
         is GetVehiclesUiState.Idle -> {
 
@@ -137,7 +146,14 @@ fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: 
         }
         is GetVehiclesUiState.Loaded -> {
             Log.d("MainScreen","Dentro del loaded")
-            LazyColumn(modifier = modifier) {
+            LazyColumn(
+                modifier = modifier,
+                contentPadding = PaddingValues(
+                    horizontal = 16.dp,
+                    vertical = 8.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 items(uiState.vehicles) { vehicle ->
                     VehicleItem(
                         vehicle = vehicle,
@@ -148,8 +164,17 @@ fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: 
                                 )
                             )
                         },
-                        onEdit = {  },
-                        onDelete = {  }
+                        onEdit = {
+                            navigationController.navigate(
+                                Navigation.AddVehicle.createRoute(
+                                    activeGarage.uid,
+                                    vehicle.uid
+                                )
+                            )
+                        },
+                        onDelete = {
+
+                        }
                     )
                 }
             }
@@ -189,9 +214,16 @@ fun AppBar(activeGarage: GarageModel) {
 @Composable
 fun VehicleItem(vehicle: VehicleModel, onClick: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     ListItem(
-        modifier = Modifier.clickable {
-            onClick()
-        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 80.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable { onClick() },
+
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme
+                .surfaceContainer
+        ),
         headlineContent = {
             Text(
                 text = vehicle.displayName

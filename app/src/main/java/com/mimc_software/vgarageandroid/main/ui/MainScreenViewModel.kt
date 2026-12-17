@@ -59,4 +59,8 @@ class MainScreenViewModel @Inject constructor(
     fun clearFeedbackMessage() {
         savedStateHandle["feedbackMessage"] = null
     }
+
+    fun showFeedbackMessage(message: String) {
+        savedStateHandle["feedbackMessage"] = message
+    }
 }
