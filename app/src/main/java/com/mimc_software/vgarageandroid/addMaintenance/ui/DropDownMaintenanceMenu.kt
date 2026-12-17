@@ -16,38 +16,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
-import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.components.MaintenanceType
 import com.mimc_software.vgarageandroid.components.maintenanceOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DropDownMaintenanceMenu(
-    selectedMaintenance: MaintenanceType,
+    selectedMaintenance: String,
     onMaintenanceSelected: (MaintenanceType) -> Unit,
     modifier: Modifier,
+    editable: Boolean,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedOption = remember(selectedMaintenance) {
-        maintenanceOptions.find { it.maintenanceType == selectedMaintenance } ?: maintenanceOptions.last()
+        maintenanceOptions.find { it.maintenanceType.name == selectedMaintenance }
     }
     ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
+        expanded = editable && expanded,
+        onExpandedChange = { if (editable) expanded = it },
         modifier = modifier
     ) {
         OutlinedTextField(
-            value = selectedOption.maintenance,
+            value = selectedOption?.maintenance ?: selectedMaintenance,
             onValueChange = {},
             readOnly = true,
             modifier = Modifier.menuAnchor(
                 type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                enabled = true
+                enabled = editable
             ),
             label = { Text("Tipo de Mantenimiento") },
             trailingIcon = {
                 DropdownMenu(
-                    expanded = expanded,
+                    expanded = editable && expanded,
                     onDismissRequest = { expanded = false },
                 ) {
                     maintenanceOptions.forEach { option ->
@@ -68,10 +68,12 @@ fun DropDownMaintenanceMenu(
                 }
             },
             leadingIcon = {
-                Icon(
-                    imageVector = ImageVector.vectorResource(selectedOption.icon),
-                    contentDescription = selectedOption.maintenance
-                )
+                selectedOption?.let {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(it.icon),
+                        contentDescription = it.maintenance
+                    )
+                }
             },
         )
     }

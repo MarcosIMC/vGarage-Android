@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 
 @Dao
 interface MaintenanceDao {
@@ -13,6 +14,9 @@ interface MaintenanceDao {
 
     @Insert
     suspend fun addMaintenance(maintenance: MaintenanceEntity): Long
+
+    @Update
+    suspend fun updateMaintenance(maintenance: MaintenanceEntity): Int
 
     @Transaction
     @Query("SELECT * FROM MaintenanceEntity WHERE uid = :maintenanceId")

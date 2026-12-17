@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigation.NavType
@@ -41,7 +45,6 @@ class MainActivity : ComponentActivity() {
     private val mainActivityViewModel: MainActivityViewModel by viewModels()
     private val mainScreenViewModel: MainScreenViewModel by viewModels()
     private val vehicleDetailsScreenViewModel: VehicleDetailsScreenViewModel by viewModels()
-    private val addMaintenanceViewModel: AddMaintenanceViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +59,19 @@ class MainActivity : ComponentActivity() {
                         }
                     } else {
                         val navigationController = rememberNavController()
+                        val backStackEntry by navigationController.currentBackStackEntryAsState()
+                        val isMaintenance = backStackEntry?.destination?.route == Navigation.AddMaintenance.route
+                        if (isMaintenance) {
+                            DisposableEffect(Unit) {
+                                val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+                                val previousAppearance = insetsController.isAppearanceLightStatusBars
+                                insetsController.isAppearanceLightStatusBars = false
+                                onDispose {
+                                    insetsController.isAppearanceLightStatusBars = previousAppearance
+                                }
+                            }
+                        }
+
                         NavHost(
                             navController = navigationController,
                             startDestination = launchDestination
@@ -126,17 +142,19 @@ class MainActivity : ComponentActivity() {
                             }
                             composable(
                                 Navigation.AddMaintenance.route,
-                                arguments = listOf(navArgument("vehicleId") { type = NavType.StringType })
+                                arguments = listOf(
+                                    navArgument("vehicleId") { type = NavType.StringType },
+                                    navArgument("mode") { type = NavType.StringType },
+                                    navArgument("maintenanceId") {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
+                                    }
+                                )
                             ) { backStackEntry ->
-                                val vehicleId =
-                                    backStackEntry.arguments?.getString("vehicleId") ?: ""
                                 AddMaintenanceScreen(
-                                    Modifier.padding(
-                                        innerPadding
-                                    ),
-                                    navigationController,
-                                    addMaintenanceViewModel = addMaintenanceViewModel,
-                                    vehicleId
+                                    addMaintenanceViewModel = hiltViewModel<AddMaintenanceViewModel>(backStackEntry),
+                                    onBack = { navigationController.popBackStack() }
                                 )
                             }
                         }

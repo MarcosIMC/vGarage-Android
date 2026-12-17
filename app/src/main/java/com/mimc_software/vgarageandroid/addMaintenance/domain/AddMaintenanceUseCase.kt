@@ -5,6 +5,7 @@ import com.mimc_software.vgarageandroid.vehicleDetails.data.MaintenanceRepositor
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.MaintenanceModel
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.toEntity
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 class AddMaintenanceUseCase @Inject constructor(
     private val maintenanceRepository: MaintenanceRepository
@@ -13,6 +14,8 @@ class AddMaintenanceUseCase @Inject constructor(
         return try {
             val newMaintenanceId = maintenanceRepository.add(maintenanceModel.toEntity())
             AddMaintenanceResult.Success(newMaintenanceId)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SQLiteConstraintException) {
             AddMaintenanceResult.Duplicate
         } catch (e: Exception) {

@@ -36,7 +36,7 @@ fun DatePickerFieldToModal(
     onValueChange: (LocalDate?) -> Unit,
     label: String,
     hasError: Boolean?,
-
+    editable: Boolean = true,
 ) {
     var showModal by remember { mutableStateOf(false) }
 
@@ -45,11 +45,11 @@ fun DatePickerFieldToModal(
         onValueChange = {},
         label = { Text(label) },
         placeholder = { Text("MM/DD/YYYY") },
-        trailingIcon = {
-            Icon(Icons.Default.DateRange, contentDescription = "Select date")
-        },
-        modifier = modifier
-            .pointerInput(Unit) {
+        trailingIcon = if (editable) {
+            { Icon(Icons.Default.DateRange, contentDescription = "Select date") }
+        } else null,
+        modifier = if (editable) {
+            modifier.pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(pass = PointerEventPass.Initial)
                     val upEvent = waitForUpOrCancellation(pass = PointerEventPass.Initial)
@@ -57,7 +57,10 @@ fun DatePickerFieldToModal(
                         showModal = true
                     }
                 }
-            },
+            }
+        } else {
+            modifier
+        },
         readOnly = true,
         colors = CustomOutlinedTextField.outlinedTextFieldColorsForm(),
         isError = hasError ?: false,
@@ -69,7 +72,7 @@ fun DatePickerFieldToModal(
         }
     )
 
-    if (showModal) {
+    if (editable && showModal) {
         DatePickerModal(
             initialDate = value,
             onDateSelected = { onValueChange(it) },

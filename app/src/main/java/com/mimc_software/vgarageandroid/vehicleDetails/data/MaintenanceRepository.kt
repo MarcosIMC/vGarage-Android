@@ -10,6 +10,10 @@ class MaintenanceRepository @Inject constructor(private val maintenanceDao: Main
         return maintenanceDao.addMaintenance(maintenanceEntity)
     }
 
+    suspend fun update(maintenance: MaintenanceEntity): Int {
+        return maintenanceDao.updateMaintenance(maintenance)
+    }
+
     suspend fun getMaintenancesBy(vehicleId: String): List<MaintenanceEntity>? {
         return maintenanceDao.getMaintenancesFrom(vehicleId)
     }

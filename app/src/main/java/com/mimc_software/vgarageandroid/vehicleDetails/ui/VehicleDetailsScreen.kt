@@ -113,6 +113,7 @@ import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
 import com.mimc_software.vgarageandroid.components.getIcon
 import com.mimc_software.vgarageandroid.main.ui.ItemActionsMenu
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.MaintenanceModel
+import com.mimc_software.vgarageandroid.addMaintenance.ui.MaintenanceMode
 
 private val locationPermissions = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -256,7 +257,8 @@ fun VehicleDetailsScreen(
             cameraPositionState = cameraPositionState,
             selectedTab = selectedTab,
             onTabSelected = { selectedTab = it },
-            viewModel = vehicleDetailsScreenViewModel
+            viewModel = vehicleDetailsScreenViewModel,
+            navigationController = navigationController
         )
     }
 }
@@ -302,7 +304,11 @@ fun FabAdd(
     FloatingActionButton(
         onClick = {
             when (selectedTab) {
-                0 -> navigationController.navigate(Navigation.AddMaintenance.createRoute(vehicleId, null))
+                0 -> navigationController.navigate(Navigation.AddMaintenance.createRoute(
+                    vehicleId,
+                    null,
+                    maintenanceMode = MaintenanceMode.CREATE
+                ))
                 1 -> if (!isSavingLocation) onSaveLocation()
             }
         },
@@ -337,7 +343,8 @@ fun Body(
     cameraPositionState: CameraPositionState,
     viewModel: VehicleDetailsScreenViewModel,
     selectedTab: Int,
-    onTabSelected: (Int) -> Unit
+    onTabSelected: (Int) -> Unit,
+    navigationController: NavHostController
 ) {
     when(uiState) {
         is VehicleDetailsUiState.Idle -> {
@@ -361,7 +368,8 @@ fun Body(
                 uiStateMaintenance = uiStateMaintenance,
                 uiStateParking = uiStateVehicleParking,
                 cameraPositionState = cameraPositionState,
-                viewModel = viewModel
+                viewModel = viewModel,
+                navigationController = navigationController,
             )
         }
         is VehicleDetailsUiState.Empty -> { }
@@ -380,7 +388,8 @@ fun NavigationTab(
     uiStateMaintenance: VehicleMaintenanceUiState,
     uiStateParking: VehicleParkingUiState,
     cameraPositionState: CameraPositionState,
-    viewModel: VehicleDetailsScreenViewModel
+    viewModel: VehicleDetailsScreenViewModel,
+    navigationController: NavHostController
 ) {
     val tabs = listOf("Mantenimiento", "Estacionamiento")
     val icons = listOf(Icons.Filled.Build, Icons.Filled.Place)
@@ -410,7 +419,8 @@ fun NavigationTab(
             when (selectedTab) {
                 0 -> VehicleMaintenance(
                     vehicle = vehicle,
-                    uiState = uiStateMaintenance
+                    uiState = uiStateMaintenance,
+                    navigationController = navigationController,
                 )
                 1 -> VehicleParking(
                     vehicle = vehicle,
@@ -424,7 +434,7 @@ fun NavigationTab(
 }
 
 @Composable
-fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState) {
+fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState, navigationController: NavHostController) {
     Column(modifier = Modifier.fillMaxSize()) {
         LoadHeaderDataVehicle(vehicle)
         when (uiState) {
@@ -449,12 +459,28 @@ fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(uiState.maintenances) { maintenance ->
+                    items(uiState.maintenances, key = { it.uid }) { maintenance ->
                         MaintenanceItem(
                             maintenance = maintenance,
-                            onClick = {  },
-                            onEdit = {  },
-                            onDelete = {  }
+                            onClick = {
+                                navigationController.navigate(
+                                    Navigation.AddMaintenance.createRoute(
+                                        vehicleId = vehicle.uid,
+                                        maintenanceId = maintenance.uid,
+                                        maintenanceMode = MaintenanceMode.VIEW
+                                    )
+                                )
+                            },
+                            onEdit = {
+                                navigationController.navigate(
+                                    Navigation.AddMaintenance.createRoute(
+                                        vehicleId = vehicle.uid,
+                                        maintenanceId = maintenance.uid,
+                                        maintenanceMode = MaintenanceMode.EDIT
+                                    )
+                                )
+                            },
+                            onDelete = null
                         )
                     }
                 }
