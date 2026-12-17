@@ -1,6 +1,5 @@
 package com.mimc_software.vgarageandroid
 
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,10 +24,14 @@ class MainActivityViewModel @Inject constructor(
         viewModelScope.launch {
             activeGarage = getGarageActiveUseCase.invoke()
             startDestination = if (activeGarage != null) {
-                "main"
+                Navigation.Main.route
             } else {
-                "landing"
+                Navigation.Landing.route
             }
         }
+    }
+
+    fun onGarageCreated(garage: GarageModel) {
+        activeGarage = garage
     }
 }

@@ -16,7 +16,7 @@ import kotlin.uuid.Uuid
 sealed class AddGarageUiState {
     object Idle: AddGarageUiState()
     object Loading: AddGarageUiState()
-    object NavigateToMain: AddGarageUiState()
+    data class NavigateToMain(val garage: GarageModel): AddGarageUiState()
     data class Error(val message: String): AddGarageUiState()
 }
 @HiltViewModel
@@ -31,13 +31,14 @@ class AddGarageScreenViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = AddGarageUiState.Loading
 
-            when (val result = addGarageUseCase(GarageModel(
+            val garage = GarageModel(
                 uid = Uuid.random().toString(),
                 name = garageName,
                 active = true
-            ))) {
+            )
+            when (val result = addGarageUseCase(garage)) {
                 is AddGarageResult.Success -> {
-                    _uiState.value = AddGarageUiState.NavigateToMain
+                    _uiState.value = AddGarageUiState.NavigateToMain(garage)
                 }
                 is AddGarageResult.Duplicate -> {
                     _uiState.value = AddGarageUiState.Error("El garaje ya existe.")

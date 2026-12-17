@@ -40,20 +40,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.mimc_software.vgarageandroid.R
+import com.mimc_software.vgarageandroid.addGarage.ui.model.GarageModel
 
 @Composable
 fun AddGarageScreen(
     modifier: Modifier,
     navigationController: NavHostController,
     addGarageScreenViewModel: AddGarageScreenViewModel,
-    onNavigateToMain: () -> Unit
+    onNavigateToMain: (GarageModel) -> Unit
 ) {
     val uiState by addGarageScreenViewModel.uiState.collectAsState()
 
     LaunchedEffect(uiState) {
-        when(uiState) {
+        when (val state = uiState) {
             is AddGarageUiState.NavigateToMain -> {
-                onNavigateToMain()
+                onNavigateToMain(state.garage)
             }
             else -> Unit
         }

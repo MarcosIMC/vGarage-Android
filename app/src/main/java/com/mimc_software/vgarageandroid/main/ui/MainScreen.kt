@@ -57,17 +57,15 @@ fun MainScreen(
     modifier: Modifier,
     navigationController: NavHostController,
     mainScreenViewModel: MainScreenViewModel,
-    activeGarage: GarageModel?
+    activeGarage: GarageModel
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     val uiState by mainScreenViewModel.uiState.collectAsState()
 
-    LaunchedEffect(activeGarage?.uid, navigationController.currentBackStackEntry) {
-        activeGarage?.let {
-            Log.d("MainScreen","Garage ID: ${it.uid}")
-            mainScreenViewModel.onGetVehicles(it.uid)
-        }
+    LaunchedEffect(activeGarage.uid, navigationController.currentBackStackEntry) {
+        Log.d("MainScreen", "Garage ID: ${activeGarage.uid}")
+        mainScreenViewModel.onGetVehicles(activeGarage.uid)
     }
 
     val feedbackMessage by mainScreenViewModel.feedbackMessage.collectAsState()
@@ -80,7 +78,7 @@ fun MainScreen(
 
     Scaffold(
         topBar = { AppBar(activeGarage) },
-        floatingActionButton = { FabAdd(navigationController, activeGarage?.uid) },
+        floatingActionButton = { FabAdd(navigationController, activeGarage.uid) },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Body(
@@ -153,14 +151,14 @@ fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppBar(activeGarage: GarageModel?) {
+fun AppBar(activeGarage: GarageModel) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = colorResource(R.color.appColor),
             titleContentColor = colorResource(R.color.textWhite)
         ),
         title = {
-            Text(activeGarage?.name ?: "error")
+            Text(activeGarage.name)
         },
         actions = {
             IconButton(
