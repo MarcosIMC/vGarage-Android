@@ -5,25 +5,31 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mimc_software.vgarageandroid.addVehicle.data.VehicleEntity
 import com.mimc_software.vgarageandroid.addVehicle.domain.AddVehicleResult
 import com.mimc_software.vgarageandroid.addVehicle.domain.AddVehicleUseCase
+import com.mimc_software.vgarageandroid.addVehicle.domain.UpdateVehicleUseCase
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetVehicleResult
+import com.mimc_software.vgarageandroid.vehicleDetails.domain.GetVehicleUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 sealed class AddVehicleUiState {
-    object Idle: AddVehicleUiState()
-    object Loading: AddVehicleUiState()
-    object Success: AddVehicleUiState()
-    data class Error(val message: String): AddVehicleUiState()
+    object Loading : AddVehicleUiState()
+    data class Unavailable(val message: String) : AddVehicleUiState()
+    data class Ready(val saveError: String? = null) : AddVehicleUiState()
+    object Saving : AddVehicleUiState()
+    data class Saved(val message: String) : AddVehicleUiState()
 }
 
 data class AddVehicleDataUiState(
@@ -33,32 +39,69 @@ data class AddVehicleDataUiState(
     val vehicleRevision: LocalDate? = null,
     val vehicleImage: String? = null,
     val vehicleOthers: String = "",
-    val garageId: String = "",
 )
 
 sealed class AddVehicleUiCameraEvent {
     object OpenCamera: AddVehicleUiCameraEvent()
 }
 
-sealed class AddVehicleUiEvent {
-    data class ShowSnackbar(val message: String): AddVehicleUiEvent()
-    object NavigationToMain: AddVehicleUiEvent()
-}
-
 @HiltViewModel
 class AddVehicleViewModel @Inject constructor(
-    private val addVehicleUseCase: AddVehicleUseCase
+    savedStateHandle: SavedStateHandle,
+    private val addVehicleUseCase: AddVehicleUseCase,
+    private val getVehicleUseCase: GetVehicleUseCase,
+    private val updateVehicleUseCase: UpdateVehicleUseCase
 ) : ViewModel() {
-    private val _uiStateFlow = MutableStateFlow<AddVehicleUiState>(AddVehicleUiState.Idle)
-    val uiStateFlow: StateFlow<AddVehicleUiState> = _uiStateFlow
+    private val garageId = checkNotNull(savedStateHandle.get<String>("garageId"))
+    private val vehicleId = savedStateHandle.get<String>("vehicleId")
+    val isEditing = vehicleId != null
+    private var originalVehicle: VehicleEntity? = null
+
+    private val _formStatus = MutableStateFlow<AddVehicleUiState>(
+        if (isEditing) AddVehicleUiState.Loading else AddVehicleUiState.Ready()
+    )
+    val formStatus: StateFlow<AddVehicleUiState> = _formStatus
     private val _uiState = MutableStateFlow(AddVehicleDataUiState())
     val uiState: StateFlow<AddVehicleDataUiState> = _uiState
 
     private val _uiCameraEvent = MutableSharedFlow<AddVehicleUiCameraEvent>()
     val uiCameraEvent = _uiCameraEvent.asSharedFlow()
 
-    private val _uiEvent = Channel<AddVehicleUiEvent>()
-    val uiEvent = _uiEvent.receiveAsFlow()
+    init {
+        if (vehicleId != null) {
+            viewModelScope.launch {
+                when (val result = getVehicleUseCase(vehicleId)) {
+                    is GetVehicleResult.Success -> {
+                        val vehicle = result.vehicle
+                        if (vehicle.garageId == garageId) {
+                            originalVehicle = vehicle
+                            _uiState.value = AddVehicleDataUiState(
+                                vehicleName = vehicle.brand,
+                                vehicleBrand = vehicle.model.orEmpty(),
+                                vehicleYear = vehicle.year,
+                                vehicleRevision = vehicle.revision,
+                                vehicleImage = vehicle.image?.takeIf { it.isNotBlank() },
+                                vehicleOthers = vehicle.others.orEmpty()
+                            )
+                            _formStatus.value = AddVehicleUiState.Ready()
+                        } else {
+                            _formStatus.value = AddVehicleUiState.Unavailable(
+                                "El vehículo no pertenece a este garaje."
+                            )
+                        }
+                    }
+                    GetVehicleResult.Empty -> {
+                        _formStatus.value = AddVehicleUiState.Unavailable("El vehículo ya no existe.")
+                    }
+                    is GetVehicleResult.Error -> {
+                        _formStatus.value = AddVehicleUiState.Unavailable(
+                            "No se pudo cargar el vehículo."
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     val vehicleNameHasError: Boolean
         get() = _uiState.value.vehicleName.isEmpty() || "[0-9]".toRegex()
@@ -97,11 +140,6 @@ class AddVehicleViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(vehicleOthers = newValue)
     }
 
-    fun _onGarageIdChange(newValue: String) {
-        Log.d("AddVehicleViewModel", "Setting garageId: $newValue")
-        _uiState.value = _uiState.value.copy(garageId = newValue)
-    }
-
     fun validateForm(): Boolean {
         return !vehicleNameHasError && !vehicleModelHasError
     }
@@ -116,29 +154,59 @@ class AddVehicleViewModel @Inject constructor(
         _onVehicleImageChange(uri.toString())
     }
 
-    @OptIn(ExperimentalStdlibApi::class)
-    fun onAddVehicle(newVehicle: VehicleModel) {
-        viewModelScope.launch {
-            _uiStateFlow.value = AddVehicleUiState.Loading
-            Log.d("AddVehicleViewModel", "Adding vehicle: brand=${newVehicle.brand}, model=${newVehicle.model}, garageId=${newVehicle.garageId}")
+    fun onSave() {
+        if (_formStatus.value !is AddVehicleUiState.Ready || !validateForm()) return
 
-            when (val result = addVehicleUseCase(newVehicle)) {
-                is AddVehicleResult.Success -> {
-                    Log.d("AddVehicleViewModel", "Vehicle added successfully")
-                    _uiState.value = AddVehicleDataUiState()
-                    _uiStateFlow.value = AddVehicleUiState.Idle
-                    _uiEvent.send(AddVehicleUiEvent.ShowSnackbar("El vehículo se añadió correctamente."))
-                    _uiEvent.send(AddVehicleUiEvent.NavigationToMain)
+        val form = _uiState.value
+        val original = originalVehicle
+        _formStatus.value = AddVehicleUiState.Saving
+        viewModelScope.launch {
+            try {
+                _formStatus.value = if (original == null) {
+                    addVehicle(form)
+                } else {
+                    val updated = original.copy(
+                        brand = form.vehicleName,
+                        model = form.vehicleBrand,
+                        year = form.vehicleYear,
+                        revision = form.vehicleRevision,
+                        image = form.vehicleImage,
+                        others = form.vehicleOthers
+                    )
+                    if (updateVehicleUseCase(updated)) {
+                        AddVehicleUiState.Saved("El vehículo se actualizó correctamente.")
+                    } else {
+                        AddVehicleUiState.Unavailable("El vehículo ya no existe.")
+                    }
                 }
-                is AddVehicleResult.Duplicate -> {
-                    Log.d("AddVehicleViewModel", "Vehicle is duplicate")
-                    _uiStateFlow.value = AddVehicleUiState.Error("El vehículo ya existe.")
-                }
-                is AddVehicleResult.Error -> {
-                    Log.e("AddVehicleViewModel", "Error adding vehicle: ${result.exception}")
-                    _uiStateFlow.value = AddVehicleUiState.Error("Error: ${result.exception}")
-                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AddVehicleViewModel", "Error saving vehicle", e)
+                _formStatus.value = AddVehicleUiState.Ready("No se pudo guardar el vehículo.")
             }
+        }
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    private suspend fun addVehicle(form: AddVehicleDataUiState): AddVehicleUiState {
+        val vehicle = VehicleModel(
+            uid = Uuid.random().toString(),
+            brand = form.vehicleName,
+            model = form.vehicleBrand,
+            year = form.vehicleYear,
+            revision = form.vehicleRevision,
+            image = form.vehicleImage.orEmpty(),
+            others = form.vehicleOthers,
+            displayName = "${form.vehicleName} ${form.vehicleBrand}",
+            garageId = garageId
+        )
+        return when (val result = addVehicleUseCase(vehicle)) {
+            is AddVehicleResult.Success -> {
+                AddVehicleUiState.Saved("El vehículo se añadió correctamente.")
+            }
+            AddVehicleResult.Duplicate -> AddVehicleUiState.Ready("El vehículo ya existe.")
+            is AddVehicleResult.Error -> throw result.exception
         }
     }
 }

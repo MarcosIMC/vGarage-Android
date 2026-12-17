@@ -17,4 +17,13 @@
 
     <!-- Maintenance Details text -->
     <string name="empty_maintenance_data_text">No hay mantenimientos aún para este vehículo.</string>
+
+    <!-- ListItemComponent text -->
+    <string name="moreActionsDescription">Más acciones</string>
+    <string name="editAction">Editar</string>
+    <string name="deleteAction">Eliminar</string>
+    <string name="confirm_delete_vehicle_title">¿Eliminar vehículo?</string>
+    <string name="confirm_delete_named_vehicle_title">¿Eliminar %1$s?</string>
+    <string name="confirm_delete_vehicle_message">Se eliminarán también su historial de mantenimiento y los datos de aparcamiento. Esta acción es permanente.</string>
+    <string name="cancel_delete_vehicle">Cancelar</string>
 </resources>

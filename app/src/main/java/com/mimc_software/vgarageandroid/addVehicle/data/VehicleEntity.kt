@@ -22,12 +22,12 @@ fun VehicleEntity.toUiModel(): VehicleModel {
     return VehicleModel(
         uid = this.uid,
         brand = this.brand,
-        model = this.model.toString(),
+        model = this.model.orEmpty(),
         year = this.year,
         revision = this.revision,
-        image = this.image.toString(),
-        others = this.others.toString(),
-        displayName = "${this.brand} ${this.model}",
+        image = this.image.orEmpty(),
+        others = this.others.orEmpty(),
+        displayName = "${this.brand} ${this.model.orEmpty()}".trimEnd(),
         garageId = this.garageId
     )
 }

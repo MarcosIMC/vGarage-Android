@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -39,7 +40,6 @@ class MainActivity : ComponentActivity() {
     private val addGarageScreenViewModel: AddGarageScreenViewModel by viewModels()
     private val mainActivityViewModel: MainActivityViewModel by viewModels()
     private val mainScreenViewModel: MainScreenViewModel by viewModels()
-    private val addVehicleViewModel: AddVehicleViewModel by viewModels()
     private val vehicleDetailsScreenViewModel: VehicleDetailsScreenViewModel by viewModels()
     private val addMaintenanceViewModel: AddMaintenanceViewModel by viewModels()
 
@@ -95,16 +95,22 @@ class MainActivity : ComponentActivity() {
                             }
                             composable(
                                 Navigation.AddVehicle.route,
-                                arguments = listOf(navArgument("garageId") { type = NavType.StringType })
+                                arguments = listOf(
+                                    navArgument("garageId") { type = NavType.StringType },
+                                    navArgument("vehicleId") {
+                                        type = NavType.StringType
+                                        nullable = true
+                                        defaultValue = null
+                                    }
+                                )
                             ) { backStackEntry ->
-                                val garageId = backStackEntry.arguments?.getString("garageId") ?: ""
                                 AddVehicle(
-                                    Modifier.padding(
-                                        innerPadding
-                                    ),
-                                    navigationController,
-                                    addVehicleViewModel,
-                                    garageId
+                                    addVehicleViewModel = hiltViewModel<AddVehicleViewModel>(backStackEntry),
+                                    onBack = { navigationController.popBackStack() },
+                                    onSaved = { message ->
+                                        mainScreenViewModel.showFeedbackMessage(message)
+                                        navigationController.popBackStack()
+                                    }
                                 )
                             }
                             composable(
