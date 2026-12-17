@@ -1,5 +1,6 @@
 package com.mimc_software.vgarageandroid.vehicleDetails.ui
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mimc_software.vgarageandroid.R
@@ -41,7 +42,7 @@ sealed class VehicleDetailsUiState {
         val vehicleParkingState: VehicleParkingUiState
     ) : VehicleDetailsUiState()
     object  Empty : VehicleDetailsUiState()
-    data class Error(val message: String) : VehicleDetailsUiState()
+    data class Error(@StringRes val messageRes: Int) : VehicleDetailsUiState()
 }
 
 sealed class VehicleMaintenanceUiState {
@@ -58,7 +59,7 @@ sealed class VehicleParkingUiState {
         val hasLocationPermission: Boolean,
         val parkingData: AddParkingDataUiState,
         val isSaving: Boolean = false,
-        val saveError: String? = null
+        @StringRes val saveErrorRes: Int? = null
     ) : VehicleParkingUiState()
     data class Error(val exception: Throwable): VehicleParkingUiState()
 }
@@ -119,7 +120,7 @@ class VehicleDetailsScreenViewModel @Inject constructor(
     private fun updateParkingForm(edit: (AddParkingDataUiState) -> AddParkingDataUiState) {
         _uiStateParkingFlow.update { state ->
             if (state is VehicleParkingUiState.Loaded && !state.isSaving) {
-                state.copy(parkingData = edit(state.parkingData), saveError = null)
+                state.copy(parkingData = edit(state.parkingData), saveErrorRes = null)
             } else {
                 state
             }
@@ -149,7 +150,7 @@ class VehicleDetailsScreenViewModel @Inject constructor(
                     )
                 }
                 else -> {
-                    _uiState.value = VehicleDetailsUiState.Error("Error: No se pudieron obtener los detalles del vehículo.")
+                    _uiState.value = VehicleDetailsUiState.Error(R.string.vehicle_details_load_error)
                 }
             }
         }
@@ -228,7 +229,7 @@ class VehicleDetailsScreenViewModel @Inject constructor(
             parkingColor = form.parkingColor,
             parkingFloor = form.parkingFloor
         )
-        _uiStateParkingFlow.value = state.copy(isSaving = true, saveError = null)
+        _uiStateParkingFlow.value = state.copy(isSaving = true, saveErrorRes = null)
         viewModelScope.launch {
             val result = parkingMutex.withLock { saveParkingUseCase(parking, isNew = form.uid == null) }
             _uiStateParkingFlow.update { current ->
@@ -242,7 +243,7 @@ class VehicleDetailsScreenViewModel @Inject constructor(
                     )
                     is SaveParkingResult.Error -> current.copy(
                         isSaving = false,
-                        saveError = "No se pudo guardar el aparcamiento."
+                        saveErrorRes = R.string.parking_save_error
                     )
                 }
             }

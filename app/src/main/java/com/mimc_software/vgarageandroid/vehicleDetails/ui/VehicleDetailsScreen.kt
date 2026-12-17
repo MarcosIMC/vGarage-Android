@@ -286,7 +286,7 @@ fun AppBar(vehicleName: String, navigationController: NavHostController) {
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Default.ArrowBack,
-                    contentDescription = "Vuelta a main"
+                    contentDescription = stringResource(R.string.back_to_garage_description)
                 )
             }
         }
@@ -325,9 +325,9 @@ fun FabAdd(
                     else -> Icons.Filled.Add
                 },
                 contentDescription = when (selectedTab) {
-                    0 -> "Añadir mantenimiento"
+                    0 -> stringResource(R.string.maintenance_add_action)
                     1 -> stringResource(R.string.parking_location_action)
-                    else -> "Añadir"
+                    else -> stringResource(R.string.action_add)
                 }
             )
         }
@@ -374,7 +374,7 @@ fun Body(
         }
         is VehicleDetailsUiState.Empty -> { }
         is VehicleDetailsUiState.Error -> {
-            Text("Error: ${uiState.message}")
+            Text(stringResource(uiState.messageRes))
         }
     }
 }
@@ -391,7 +391,7 @@ fun NavigationTab(
     viewModel: VehicleDetailsScreenViewModel,
     navigationController: NavHostController
 ) {
-    val tabs = listOf("Mantenimiento", "Estacionamiento")
+    val tabs = listOf(stringResource(R.string.maintenance_title), stringResource(R.string.parking_title))
     val icons = listOf(Icons.Filled.Build, Icons.Filled.Place)
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -516,7 +516,7 @@ fun LoadHeaderDataVehicle(vehicle: VehicleModel) {
                     .size(120.dp)
                     .clip(RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
-                contentDescription = "Vehicle Image",
+                contentDescription = stringResource(R.string.vehicle_image_description),
             )
         } else {
             Spacer(modifier = Modifier.size(60.dp))
@@ -524,14 +524,14 @@ fun LoadHeaderDataVehicle(vehicle: VehicleModel) {
 
         Spacer(modifier = Modifier.padding(16.dp))
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Año: ${vehicle.year}")
-            Text("ITV: ${vehicle.revision}")
+            Text(stringResource(R.string.vehicle_year_value, vehicle.year.toString()))
+            Text(stringResource(R.string.vehicle_inspection_value, vehicle.revision.toString()))
 
             if (vehicle.others.isNotBlank()) {
                 IconButton(onClick = { showNotes = true }) {
                     Icon(
                         imageVector = Icons.Filled.Info,
-                        contentDescription = "Notas",
+                        contentDescription = stringResource(R.string.field_notes),
                         tint = colorResource(R.color.appColor)
                     )
                 }
@@ -562,7 +562,7 @@ private fun VehicleNotesDialog(notes: String, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Text(
-                        text = notes.ifBlank { "Este vehículo todavía no tiene notas." },
+                        text = notes.ifBlank { stringResource(R.string.vehicle_notes_empty) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 220.dp)
@@ -605,7 +605,7 @@ fun MaintenanceItem(maintenance: MaintenanceModel, onClick: () -> Unit, onEdit: 
             getIcon(maintenance.kindMaintenance)?.let {
                 Icon(
                     painter = painterResource(it),
-                    contentDescription = ""
+                    contentDescription = null
                 )
             }
         },
@@ -713,7 +713,7 @@ fun VehicleParking(
             }
         }
         VehicleParkingUiState.Loading -> CircularProgressIndicator()
-        is VehicleParkingUiState.Error -> Text("No se pudo cargar el aparcamiento.")
+        is VehicleParkingUiState.Error -> Text(stringResource(R.string.parking_load_error))
     }
 }
 
@@ -773,7 +773,7 @@ private fun ParkingForm(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Datos del aparcamiento",
+                text = stringResource(R.string.parking_data_title),
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -784,7 +784,7 @@ private fun ParkingForm(
                     value = parkingDataState.parkingFloor,
                     onValueChange = { vehicleScreenViewModel.onParkingFloorChange(it) },
                     enabled = !state.isSaving,
-                    label = { Text("Planta") },
+                    label = { Text(stringResource(R.string.parking_floor_label)) },
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
@@ -793,7 +793,7 @@ private fun ParkingForm(
                     value = parkingDataState.parkingNumber,
                     onValueChange = {vehicleScreenViewModel.onParkingNumberChange(it)},
                     enabled = !state.isSaving,
-                    label = { Text("Plaza") },
+                    label = { Text(stringResource(R.string.parking_space_label)) },
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
@@ -803,13 +803,13 @@ private fun ParkingForm(
                 value = parkingDataState.parkingColor,
                 onValueChange = { vehicleScreenViewModel.onParkingColorChange(it) },
                 enabled = !state.isSaving,
-                label = { Text("Color") },
+                label = { Text(stringResource(R.string.parking_color_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
 
-            state.saveError?.let { message ->
-                Text(message, color = MaterialTheme.colorScheme.error)
+            state.saveErrorRes?.let { messageRes ->
+                Text(stringResource(messageRes), color = MaterialTheme.colorScheme.error)
             }
 
             Button(
@@ -823,7 +823,7 @@ private fun ParkingForm(
                     disabledContentColor = Color.Transparent
                 )
             ) {
-                Text(if (state.isSaving) "Guardando…" else "Guardar aparcamiento")
+                Text(stringResource(if (state.isSaving) R.string.action_saving else R.string.parking_save_action))
             }
         }
     }

@@ -15,7 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.components.MaintenanceType
 import com.mimc_software.vgarageandroid.components.maintenanceOptions
 
@@ -37,26 +39,27 @@ fun DropDownMaintenanceMenu(
         modifier = modifier
     ) {
         OutlinedTextField(
-            value = selectedOption?.maintenance ?: selectedMaintenance,
+            value = selectedOption?.let { stringResource(it.labelRes) } ?: selectedMaintenance,
             onValueChange = {},
             readOnly = true,
             modifier = Modifier.menuAnchor(
                 type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                 enabled = editable
             ),
-            label = { Text("Tipo de Mantenimiento") },
+            label = { Text(stringResource(R.string.maintenance_type_label)) },
             trailingIcon = {
                 DropdownMenu(
                     expanded = editable && expanded,
                     onDismissRequest = { expanded = false },
                 ) {
                     maintenanceOptions.forEach { option ->
+                        val label = stringResource(option.labelRes)
                         DropdownMenuItem(
-                            text = { Text(option.maintenance) },
+                            text = { Text(label) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = ImageVector.vectorResource(option.icon),
-                                    contentDescription = option.maintenance
+                                    contentDescription = label
                                 )
                             },
                             onClick = {
@@ -71,7 +74,7 @@ fun DropDownMaintenanceMenu(
                 selectedOption?.let {
                     Icon(
                         imageVector = ImageVector.vectorResource(it.icon),
-                        contentDescription = it.maintenance
+                        contentDescription = stringResource(it.labelRes)
                     )
                 }
             },

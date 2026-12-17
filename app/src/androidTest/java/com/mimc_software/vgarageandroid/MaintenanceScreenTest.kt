@@ -1,5 +1,7 @@
 package com.mimc_software.vgarageandroid
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
@@ -67,11 +69,11 @@ class MaintenanceScreenTest {
     fun viewShowsSavedTypeAndValuesWithoutEditingOrSaving() {
         open(MaintenanceMode.VIEW)
 
-        compose.onNodeWithText("Aceite").assertExists()
-        compose.onNodeWithText("49.95").assertExists()
+        compose.onNodeWithText(getString(R.string.maintenance_type_oil)).assertExists()
+        compose.onNodeWithText(original.price.toString()).assertExists()
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        compose.onNodeWithText("Guardar cambios").assertDoesNotExist()
-        compose.onNodeWithText("Añadir mantenimiento").assertDoesNotExist()
+        compose.onNodeWithText(getString(R.string.action_save_changes)).assertDoesNotExist()
+        compose.onNodeWithText(getString(R.string.maintenance_add_action)).assertDoesNotExist()
     }
 
     @Test
@@ -80,7 +82,7 @@ class MaintenanceScreenTest {
 
         compose.onNode(hasText(original.title) and hasSetTextAction())
             .performTextReplacement("Revisión de aceite")
-        compose.onNodeWithText("Guardar cambios").performScrollTo().performClick()
+        compose.onNodeWithText(getString(R.string.action_save_changes)).performScrollTo().performClick()
         compose.waitUntil(5_000) { returned.get() }
 
         assertEquals(
@@ -94,7 +96,7 @@ class MaintenanceScreenTest {
         open(MaintenanceMode.EDIT)
 
         compose.onNode(hasText(original.title) and hasSetTextAction()).performTextReplacement("Otro título")
-        compose.onNodeWithContentDescription("Volver").performClick()
+        compose.onNodeWithContentDescription(getString(R.string.action_back)).performClick()
         compose.waitUntil(5_000) { returned.get() }
 
         assertEquals(original, runBlocking { db.maintenanceDao().getMaintenanceBy(original.uid) })
@@ -109,7 +111,7 @@ class MaintenanceScreenTest {
             viewModel.onMaintenanceDateChange(original.date)
             viewModel.onMaintenancePriceChange("24,50")
         }
-        compose.onNodeWithText("Añadir mantenimiento").performScrollTo().performClick()
+        compose.onNodeWithText(getString(R.string.maintenance_add_action)).performScrollTo().performClick()
         compose.waitUntil(5_000) { returned.get() }
 
         val rows = runBlocking { db.maintenanceDao().getMaintenancesFrom(original.vehicleId).orEmpty() }
@@ -119,6 +121,9 @@ class MaintenanceScreenTest {
         assertNotEquals(original.uid, created.uid)
         assertEquals(24.50, created.price, 0.0)
     }
+
+    private fun getString(@StringRes resId: Int): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(resId)
 
     private fun open(mode: MaintenanceMode): AddMaintenanceViewModel {
         val repository = MaintenanceRepository(db.maintenanceDao())

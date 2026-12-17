@@ -2,9 +2,11 @@ package com.mimc_software.vgarageandroid.addVehicle.ui
 
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addVehicle.data.VehicleEntity
 import com.mimc_software.vgarageandroid.addVehicle.domain.AddVehicleResult
 import com.mimc_software.vgarageandroid.addVehicle.domain.AddVehicleUseCase
@@ -26,10 +28,10 @@ import kotlin.uuid.Uuid
 
 sealed class AddVehicleUiState {
     object Loading : AddVehicleUiState()
-    data class Unavailable(val message: String) : AddVehicleUiState()
-    data class Ready(val saveError: String? = null) : AddVehicleUiState()
+    data class Unavailable(@StringRes val messageRes: Int) : AddVehicleUiState()
+    data class Ready(@StringRes val saveErrorRes: Int? = null) : AddVehicleUiState()
     object Saving : AddVehicleUiState()
-    data class Saved(val message: String) : AddVehicleUiState()
+    data class Saved(@StringRes val messageRes: Int) : AddVehicleUiState()
 }
 
 data class AddVehicleDataUiState(
@@ -86,16 +88,16 @@ class AddVehicleViewModel @Inject constructor(
                             _formStatus.value = AddVehicleUiState.Ready()
                         } else {
                             _formStatus.value = AddVehicleUiState.Unavailable(
-                                "El vehículo no pertenece a este garaje."
+                                R.string.vehicle_wrong_garage
                             )
                         }
                     }
                     GetVehicleResult.Empty -> {
-                        _formStatus.value = AddVehicleUiState.Unavailable("El vehículo ya no existe.")
+                        _formStatus.value = AddVehicleUiState.Unavailable(R.string.vehicle_missing)
                     }
                     is GetVehicleResult.Error -> {
                         _formStatus.value = AddVehicleUiState.Unavailable(
-                            "No se pudo cargar el vehículo."
+                            R.string.vehicle_load_error
                         )
                     }
                 }
@@ -174,16 +176,16 @@ class AddVehicleViewModel @Inject constructor(
                         others = form.vehicleOthers
                     )
                     if (updateVehicleUseCase(updated)) {
-                        AddVehicleUiState.Saved("El vehículo se actualizó correctamente.")
+                        AddVehicleUiState.Saved(R.string.vehicle_updated)
                     } else {
-                        AddVehicleUiState.Unavailable("El vehículo ya no existe.")
+                        AddVehicleUiState.Unavailable(R.string.vehicle_missing)
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("AddVehicleViewModel", "Error saving vehicle", e)
-                _formStatus.value = AddVehicleUiState.Ready("No se pudo guardar el vehículo.")
+                _formStatus.value = AddVehicleUiState.Ready(R.string.vehicle_save_error)
             }
         }
     }
@@ -203,9 +205,9 @@ class AddVehicleViewModel @Inject constructor(
         )
         return when (val result = addVehicleUseCase(vehicle)) {
             is AddVehicleResult.Success -> {
-                AddVehicleUiState.Saved("El vehículo se añadió correctamente.")
+                AddVehicleUiState.Saved(R.string.vehicle_added)
             }
-            AddVehicleResult.Duplicate -> AddVehicleUiState.Ready("El vehículo ya existe.")
+            AddVehicleResult.Duplicate -> AddVehicleUiState.Ready(R.string.vehicle_already_exists)
             is AddVehicleResult.Error -> throw result.exception
         }
     }

@@ -1,7 +1,10 @@
 package com.mimc_software.vgarageandroid.addGarage.ui
 
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addGarage.domain.AddGarageResult
 import com.mimc_software.vgarageandroid.addGarage.domain.AddGarageUseCase
 import com.mimc_software.vgarageandroid.addGarage.ui.model.GarageModel
@@ -17,7 +20,7 @@ sealed class AddGarageUiState {
     object Idle: AddGarageUiState()
     object Loading: AddGarageUiState()
     data class NavigateToMain(val garage: GarageModel): AddGarageUiState()
-    data class Error(val message: String): AddGarageUiState()
+    data class Error(@StringRes val messageRes: Int): AddGarageUiState()
 }
 @HiltViewModel
 class AddGarageScreenViewModel @Inject constructor(
@@ -41,10 +44,11 @@ class AddGarageScreenViewModel @Inject constructor(
                     _uiState.value = AddGarageUiState.NavigateToMain(garage)
                 }
                 is AddGarageResult.Duplicate -> {
-                    _uiState.value = AddGarageUiState.Error("El garaje ya existe.")
+                    _uiState.value = AddGarageUiState.Error(R.string.garage_already_exists)
                 }
                 is AddGarageResult.Error -> {
-                    _uiState.value = AddGarageUiState.Error("Error: ${result.exception}")
+                    Log.e("AddGarageScreenViewModel", "Error creating garage", result.exception)
+                    _uiState.value = AddGarageUiState.Error(R.string.garage_create_error)
                 }
             }
 

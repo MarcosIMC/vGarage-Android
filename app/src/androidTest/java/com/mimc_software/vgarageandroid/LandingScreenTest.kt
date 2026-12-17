@@ -70,9 +70,10 @@ class LandingScreenTest {
 
     @Test
     fun show_all_elements_in_the_view() {
-        composeRule.onNodeWithText("Olvidé el último mantenimiento").assertExists()
-        composeRule.onNodeWithText("Se me pasó la ITV.").assertExists()
-        composeRule.onNodeWithText("¿Dónde aparqué?").assertExists()
+        val activity = composeRule.activity
+        composeRule.onNodeWithText(activity.getString(R.string.problem_statement_forgot_maintenance)).assertExists()
+        composeRule.onNodeWithText(activity.getString(R.string.problem_statement_forgot_itv)).assertExists()
+        composeRule.onNodeWithText(activity.getString(R.string.problem_statement_forgot_parking)).assertExists()
         composeRule.onNodeWithTag("add_garage_btn").assertExists()
     }
 

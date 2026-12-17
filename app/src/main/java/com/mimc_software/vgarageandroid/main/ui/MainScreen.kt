@@ -90,12 +90,13 @@ fun MainScreen(
         }
     }
 
-    val feedbackMessage by mainScreenViewModel.feedbackMessage.collectAsState()
-    LaunchedEffect(feedbackMessage) {
-        feedbackMessage?.let {
+    val feedbackMessageRes by mainScreenViewModel.feedbackMessageRes.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(feedbackMessageRes) {
+        feedbackMessageRes?.let {
             mainScreenViewModel.clearFeedbackMessage()
             snackbarScope.launch {
-                snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Short)
+                snackbarHostState.showSnackbar(context.getString(it), duration = SnackbarDuration.Short)
             }
         }
     }
@@ -163,7 +164,7 @@ fun FabAdd(navigationController: NavHostController, garageId: String?) {
         containerColor = colorResource(R.color.appColor),
         contentColor = colorResource(R.color.textWhite)
     ) {
-        Icon(Icons.Filled.Add, contentDescription = "Añadir vehículo")
+        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.vehicle_add_action))
     }
 }
 
@@ -195,7 +196,7 @@ private fun Body(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = modifier
             ) {
-                Text("No hay vehículos, añade uno para que aparezca aquí")
+                Text(stringResource(R.string.vehicles_empty))
             }
         }
         is GetVehiclesUiState.Loaded -> {
@@ -233,7 +234,7 @@ private fun Body(
         }
         is GetVehiclesUiState.Error -> {
             Box(modifier.padding(16.dp), contentAlignment = Alignment.Center) {
-                Text(uiState.message)
+                Text(stringResource(uiState.messageRes))
             }
         }
     }
@@ -256,7 +257,7 @@ fun AppBar(activeGarage: GarageModel) {
             ) {
                 Icon(
                     imageVector = Icons.Filled.Settings,
-                    contentDescription = "Settings options",
+                    contentDescription = stringResource(R.string.settings_options_description),
                     tint = colorResource(R.color.textWhite),
                     modifier = Modifier.testTag("btn_settings")
                 )
@@ -294,7 +295,7 @@ fun VehicleItem(vehicle: VehicleModel, onClick: () -> Unit, onEdit: () -> Unit, 
                         .size(60.dp)
                         .clip(RoundedCornerShape(8.dp)),
                     contentScale = ContentScale.Crop,
-                    contentDescription = "Vehicle Image",
+                    contentDescription = stringResource(R.string.vehicle_image_description),
                 )
             } else {
                 Spacer(modifier = Modifier.size(60.dp))

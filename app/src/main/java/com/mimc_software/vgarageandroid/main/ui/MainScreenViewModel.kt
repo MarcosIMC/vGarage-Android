@@ -1,9 +1,11 @@
 package com.mimc_software.vgarageandroid.main.ui
 
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addVehicle.data.toUiModel
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
 import com.mimc_software.vgarageandroid.main.domain.DeleteVehicleUseCase
@@ -23,7 +25,7 @@ sealed class GetVehiclesUiState {
     object Loading : GetVehiclesUiState()
     data class Loaded(val vehicles: List<VehicleModel>) : GetVehiclesUiState()
     object Empty : GetVehiclesUiState()
-    data class Error(val message: String) : GetVehiclesUiState()
+    data class Error(@StringRes val messageRes: Int) : GetVehiclesUiState()
 }
 
 @HiltViewModel
@@ -39,8 +41,8 @@ class MainScreenViewModel @Inject constructor(
     private val _deletingVehicleId = MutableStateFlow<String?>(null)
     val deletingVehicleId: StateFlow<String?> = _deletingVehicleId
 
-    val feedbackMessage: StateFlow<String?> = savedStateHandle.getStateFlow(
-        "feedbackMessage",
+    val feedbackMessageRes: StateFlow<Int?> = savedStateHandle.getStateFlow(
+        "feedbackMessageRes",
         null
     )
 
@@ -62,7 +64,7 @@ class MainScreenViewModel @Inject constructor(
                     GetVehiclesUiState.Loaded(result.vehicles.map { it.toUiModel() })
                 }
                 is GetVehiclesResult.Error -> {
-                    GetVehiclesUiState.Error("No se pudieron obtener los vehículos.")
+                    GetVehiclesUiState.Error(R.string.vehicles_load_error)
                 }
             }
         }
@@ -78,14 +80,14 @@ class MainScreenViewModel @Inject constructor(
                 val deleted = deleteVehicleUseCase(garageId, vehicleId)
                 loadVehicles(garageId, showLoading = false).join()
                 showFeedbackMessage(
-                    if (deleted) "El vehículo se eliminó correctamente."
-                    else "El vehículo ya no está en este garaje."
+                    if (deleted) R.string.vehicle_deleted
+                    else R.string.vehicle_no_longer_in_garage
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("MainScreenViewModel", "Error deleting vehicle", e)
-                showFeedbackMessage("No se pudo eliminar el vehículo.")
+                showFeedbackMessage(R.string.vehicle_delete_error)
             } finally {
                 _deletingVehicleId.value = null
             }
@@ -93,10 +95,10 @@ class MainScreenViewModel @Inject constructor(
     }
 
     fun clearFeedbackMessage() {
-        savedStateHandle["feedbackMessage"] = null
+        savedStateHandle["feedbackMessageRes"] = null
     }
 
-    fun showFeedbackMessage(message: String) {
-        savedStateHandle["feedbackMessage"] = message
+    fun showFeedbackMessage(@StringRes messageRes: Int) {
+        savedStateHandle["feedbackMessageRes"] = messageRes
     }
 }
