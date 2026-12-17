@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +37,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -44,6 +46,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +66,7 @@ import com.mimc_software.vgarageandroid.Navigation
 import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addGarage.ui.model.GarageModel
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainScreen(
@@ -71,8 +76,12 @@ fun MainScreen(
     activeGarage: GarageModel
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
+
+    var pendingDeleteVehicleId by rememberSaveable(activeGarage.uid) { mutableStateOf<String?>(null) }
 
     val uiState by mainScreenViewModel.uiState.collectAsState()
+    val deletingVehicleId by mainScreenViewModel.deletingVehicleId.collectAsState()
     val backStackEntry by navigationController.currentBackStackEntryAsState()
 
     LaunchedEffect(activeGarage.uid, backStackEntry) {
@@ -84,9 +93,47 @@ fun MainScreen(
     val feedbackMessage by mainScreenViewModel.feedbackMessage.collectAsState()
     LaunchedEffect(feedbackMessage) {
         feedbackMessage?.let {
-            snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Short)
             mainScreenViewModel.clearFeedbackMessage()
+            snackbarScope.launch {
+                snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Short)
+            }
         }
+    }
+
+    pendingDeleteVehicleId?.let { vehicleId ->
+        val vehicle = (uiState as? GetVehiclesUiState.Loaded)?.vehicles?.find { it.uid == vehicleId }
+        AlertDialog(
+            onDismissRequest = { pendingDeleteVehicleId = null },
+            title = {
+                Text(
+                    if (vehicle == null) stringResource(R.string.confirm_delete_vehicle_title)
+                    else stringResource(R.string.confirm_delete_named_vehicle_title, vehicle.displayName)
+                )
+            },
+            text = { Text(stringResource(R.string.confirm_delete_vehicle_message)) },
+            confirmButton = {
+                TextButton(
+                    enabled = deletingVehicleId == null,
+                    onClick = {
+                        mainScreenViewModel.onDeleteVehicle(activeGarage.uid, vehicleId)
+                        pendingDeleteVehicleId = null
+                    }
+                ) {
+                    Text(stringResource(R.string.deleteAction), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteVehicleId = null }) {
+                    Text(stringResource(R.string.cancel_delete_vehicle))
+                }
+            }
+        )
+    }
+
+    val onDeleteRequested: ((String) -> Unit)? = if (deletingVehicleId == null) {
+        { pendingDeleteVehicleId = it }
+    } else {
+        null
     }
 
     Scaffold(
@@ -100,7 +147,8 @@ fun MainScreen(
                 .padding(paddingValues),
             uiState = uiState,
             navigationController = navigationController,
-            activeGarage
+            activeGarage = activeGarage,
+            onDeleteRequested = onDeleteRequested
         )
     }
 }
@@ -120,7 +168,13 @@ fun FabAdd(navigationController: NavHostController, garageId: String?) {
 }
 
 @Composable
-fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: NavHostController, activeGarage: GarageModel) {
+private fun Body(
+    modifier: Modifier,
+    uiState: GetVehiclesUiState,
+    navigationController: NavHostController,
+    activeGarage: GarageModel,
+    onDeleteRequested: ((String) -> Unit)?
+) {
     when(uiState) {
         is GetVehiclesUiState.Idle -> {
 
@@ -154,7 +208,7 @@ fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: 
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(uiState.vehicles) { vehicle ->
+                items(uiState.vehicles, key = { it.uid }) { vehicle ->
                     VehicleItem(
                         vehicle = vehicle,
                         onClick = {
@@ -172,15 +226,15 @@ fun Body(modifier: Modifier, uiState: GetVehiclesUiState, navigationController: 
                                 )
                             )
                         },
-                        onDelete = {
-
-                        }
+                        onDelete = onDeleteRequested?.let { requestDelete -> { requestDelete(vehicle.uid) } }
                     )
                 }
             }
         }
         is GetVehiclesUiState.Error -> {
-            //TODO: Add an error message
+            Box(modifier.padding(16.dp), contentAlignment = Alignment.Center) {
+                Text(uiState.message)
+            }
         }
     }
 }
@@ -212,7 +266,7 @@ fun AppBar(activeGarage: GarageModel) {
 }
 
 @Composable
-fun VehicleItem(vehicle: VehicleModel, onClick: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+fun VehicleItem(vehicle: VehicleModel, onClick: () -> Unit, onEdit: () -> Unit, onDelete: (() -> Unit)?) {
     ListItem(
         modifier = Modifier
             .fillMaxWidth()
@@ -256,7 +310,7 @@ fun VehicleItem(vehicle: VehicleModel, onClick: () -> Unit, onEdit: () -> Unit, 
 }
 
 @Composable
-fun ItemActionsMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
+fun ItemActionsMenu(onEdit: () -> Unit, onDelete: (() -> Unit)?) {
     var expended by remember { mutableStateOf(false) }
     
     Box {
@@ -288,6 +342,7 @@ fun ItemActionsMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
             )
 
             DropdownMenuItem(
+                enabled = onDelete != null,
                 text = { Text(stringResource(R.string.deleteAction)) },
                 leadingIcon = {
                     Icon(
@@ -297,7 +352,7 @@ fun ItemActionsMenu(onEdit: () -> Unit, onDelete: () -> Unit) {
                 },
                 onClick = {
                     expended = false
-                    onDelete()
+                    onDelete?.invoke()
                 }
             )
         }

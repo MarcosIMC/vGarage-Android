@@ -18,6 +18,10 @@ class VehicleRepository @Inject constructor(private val vehicleDao: VehicleDao) 
         return vehicleDao.updateVehicle(vehicleEntity)
     }
 
+    suspend fun delete(garageId: String, vehicleId: String): Boolean {
+        return vehicleDao.deleteVehicle(garageId, vehicleId)
+    }
+
     suspend fun getVehiclesBy(garageId: String): List<VehicleEntity>? {
         Log.d("VehicleRepository", "Getting vehicles for garageId: $garageId")
         val vehicles = vehicleDao.getVehiclesFrom(garageId)
