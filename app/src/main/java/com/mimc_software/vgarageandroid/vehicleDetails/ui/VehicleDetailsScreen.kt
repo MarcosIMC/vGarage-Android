@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +35,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -42,12 +46,16 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -80,6 +88,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -101,7 +110,10 @@ import com.mimc_software.vgarageandroid.Navigation
 import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addParking.ui.GoogleMapEmbedder
 import com.mimc_software.vgarageandroid.addVehicle.ui.model.VehicleModel
+import com.mimc_software.vgarageandroid.components.getIcon
+import com.mimc_software.vgarageandroid.main.ui.ItemActionsMenu
 import com.mimc_software.vgarageandroid.vehicleDetails.ui.model.MaintenanceModel
+import com.mimc_software.vgarageandroid.addMaintenance.ui.MaintenanceMode
 
 private val locationPermissions = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -245,7 +257,8 @@ fun VehicleDetailsScreen(
             cameraPositionState = cameraPositionState,
             selectedTab = selectedTab,
             onTabSelected = { selectedTab = it },
-            viewModel = vehicleDetailsScreenViewModel
+            viewModel = vehicleDetailsScreenViewModel,
+            navigationController = navigationController
         )
     }
 }
@@ -291,7 +304,11 @@ fun FabAdd(
     FloatingActionButton(
         onClick = {
             when (selectedTab) {
-                0 -> navigationController.navigate(Navigation.AddMaintenance.createRoute(vehicleId))
+                0 -> navigationController.navigate(Navigation.AddMaintenance.createRoute(
+                    vehicleId,
+                    null,
+                    maintenanceMode = MaintenanceMode.CREATE
+                ))
                 1 -> if (!isSavingLocation) onSaveLocation()
             }
         },
@@ -326,7 +343,8 @@ fun Body(
     cameraPositionState: CameraPositionState,
     viewModel: VehicleDetailsScreenViewModel,
     selectedTab: Int,
-    onTabSelected: (Int) -> Unit
+    onTabSelected: (Int) -> Unit,
+    navigationController: NavHostController
 ) {
     when(uiState) {
         is VehicleDetailsUiState.Idle -> {
@@ -350,7 +368,8 @@ fun Body(
                 uiStateMaintenance = uiStateMaintenance,
                 uiStateParking = uiStateVehicleParking,
                 cameraPositionState = cameraPositionState,
-                viewModel = viewModel
+                viewModel = viewModel,
+                navigationController = navigationController,
             )
         }
         is VehicleDetailsUiState.Empty -> { }
@@ -369,7 +388,8 @@ fun NavigationTab(
     uiStateMaintenance: VehicleMaintenanceUiState,
     uiStateParking: VehicleParkingUiState,
     cameraPositionState: CameraPositionState,
-    viewModel: VehicleDetailsScreenViewModel
+    viewModel: VehicleDetailsScreenViewModel,
+    navigationController: NavHostController
 ) {
     val tabs = listOf("Mantenimiento", "Estacionamiento")
     val icons = listOf(Icons.Filled.Build, Icons.Filled.Place)
@@ -399,7 +419,8 @@ fun NavigationTab(
             when (selectedTab) {
                 0 -> VehicleMaintenance(
                     vehicle = vehicle,
-                    uiState = uiStateMaintenance
+                    uiState = uiStateMaintenance,
+                    navigationController = navigationController,
                 )
                 1 -> VehicleParking(
                     vehicle = vehicle,
@@ -413,7 +434,7 @@ fun NavigationTab(
 }
 
 @Composable
-fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState) {
+fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState, navigationController: NavHostController) {
     Column(modifier = Modifier.fillMaxSize()) {
         LoadHeaderDataVehicle(vehicle)
         when (uiState) {
@@ -431,9 +452,36 @@ fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
 
-                LazyColumn() {
-                    items(uiState.maintenances) { maintenance ->
-                        MaintenanceItem(maintenance)
+                LazyColumn(
+                    contentPadding = PaddingValues(
+                        horizontal = 16.dp,
+                        vertical = 8.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(uiState.maintenances, key = { it.uid }) { maintenance ->
+                        MaintenanceItem(
+                            maintenance = maintenance,
+                            onClick = {
+                                navigationController.navigate(
+                                    Navigation.AddMaintenance.createRoute(
+                                        vehicleId = vehicle.uid,
+                                        maintenanceId = maintenance.uid,
+                                        maintenanceMode = MaintenanceMode.VIEW
+                                    )
+                                )
+                            },
+                            onEdit = {
+                                navigationController.navigate(
+                                    Navigation.AddMaintenance.createRoute(
+                                        vehicleId = vehicle.uid,
+                                        maintenanceId = maintenance.uid,
+                                        maintenanceMode = MaintenanceMode.EDIT
+                                    )
+                                )
+                            },
+                            onDelete = null
+                        )
                     }
                 }
             }
@@ -531,18 +579,91 @@ private fun VehicleNotesDialog(notes: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun MaintenanceItem(maintenance: MaintenanceModel) {
-    Row(
+fun MaintenanceItem(maintenance: MaintenanceModel, onClick: () -> Unit, onEdit: () -> Unit, onDelete: (() -> Unit)?) {
+    ListItem(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(72.dp)
-            .padding(20.dp)
-            .clickable { /* Acción para mostrar detalles del mantenimiento */ },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(maintenance.title)
-            Text(maintenance.date.toString())
+            .heightIn(min = 80.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable { onClick() },
+
+        colors = ListItemDefaults.colors(
+            containerColor = MaterialTheme.colorScheme
+                .surfaceContainer
+        ),
+        headlineContent = {
+            Text(
+                text = maintenance.title
+            )
+        },
+        supportingContent = {
+            Text(
+                text = maintenance.date.toString()
+            )
+        },
+        leadingContent = {
+            getIcon(maintenance.kindMaintenance)?.let {
+                Icon(
+                    painter = painterResource(it),
+                    contentDescription = ""
+                )
+            }
+        },
+        trailingContent = {
+            com.mimc_software.vgarageandroid.vehicleDetails.ui.ItemActionsMenu(
+                onEdit = onEdit,
+                onDelete = onDelete
+            )
+        }
+    )
+}
+
+@Composable
+fun ItemActionsMenu(onEdit: () -> Unit, onDelete: (() -> Unit)?) {
+    var expended by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(onClick = { expended = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.moreActionsDescription)
+            )
+        }
+
+        DropdownMenu (
+            expanded = expended,
+            onDismissRequest = {
+                expended = false
+            }
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.editAction)) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.editAction)
+                    )
+                },
+                onClick = {
+                    expended = false
+                    onEdit()
+                }
+            )
+
+            DropdownMenuItem(
+                enabled = onDelete != null,
+                text = { Text(stringResource(R.string.deleteAction)) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.deleteAction)
+                    )
+                },
+                onClick = {
+                    expended = false
+                    onDelete?.invoke()
+                }
+            )
         }
     }
 }
@@ -563,9 +684,13 @@ fun VehicleParking(
                 vehicleDetailViewModel.observeSavedLocation(vehicle.uid)
             }.collectAsStateWithLifecycle(initialValue = null)
 
-            Column(Modifier.fillMaxSize().imePadding()) {
+            Column(Modifier
+                .fillMaxSize()
+                .imePadding()) {
                 GoogleMapEmbedder(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     cameraPositionState = cameraPositionState,
                     hasLocationPermission = uiState.hasLocationPermission
                 ) {
@@ -580,7 +705,9 @@ fun VehicleParking(
                     }
                 }
                 HorizontalDivider()
-                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())) {
                     ParkingForm(uiState, vehicleDetailViewModel)
                 }
             }
