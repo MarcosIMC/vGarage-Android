@@ -31,7 +31,7 @@ fun LandingScreen(modifier: Modifier, navigationController: NavHostController) {
             .padding(16.dp)) {
             Image(
                 painter = painterResource(R.drawable.logoapp),
-                contentDescription = "app logo",
+                contentDescription = stringResource(R.string.app_logo_description),
                 modifier = modifier
                     .align(Alignment.CenterHorizontally)
                     .size(150.dp)

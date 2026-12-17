@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,7 +85,7 @@ import java.io.IOException
 fun AddVehicle(
     addVehicleViewModel: AddVehicleViewModel,
     onBack: () -> Unit,
-    onSaved: (String) -> Unit
+    onSaved: (Int) -> Unit
 ) {
     val state by addVehicleViewModel.uiState.collectAsState()
     val formStatus by addVehicleViewModel.formStatus.collectAsState()
@@ -91,7 +93,7 @@ fun AddVehicle(
 
     LaunchedEffect(formStatus) {
         val saved = formStatus as? AddVehicleUiState.Saved
-        if (saved != null) onSaved(saved.message)
+        if (saved != null) onSaved(saved.messageRes)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -111,7 +113,7 @@ fun AddVehicle(
                 }
                 is AddVehicleUiState.Unavailable -> {
                     Text(
-                        text = status.message,
+                        text = stringResource(status.messageRes),
                         modifier = Modifier.padding(20.dp),
                         color = MaterialTheme.colorScheme.error
                     )
@@ -121,7 +123,7 @@ fun AddVehicle(
                         addVehicleViewModel = addVehicleViewModel,
                         state = state,
                         saving = status == AddVehicleUiState.Saving,
-                        saveError = (status as? AddVehicleUiState.Ready)?.saveError
+                        saveErrorRes = (status as? AddVehicleUiState.Ready)?.saveErrorRes
                     )
                 }
             }
@@ -137,7 +139,10 @@ private fun AppBar(isEditing: Boolean, onBack: () -> Unit) {
             containerColor = colorResource(R.color.appColor),
             titleContentColor = colorResource(R.color.textWhite)
         ),
-        title = { Text(if (isEditing) "Editar vehículo" else "Nuevo vehículo") },
+        title = {
+            val titleRes = if (isEditing) R.string.vehicle_edit_title else R.string.vehicle_create_title
+            Text(stringResource(titleRes))
+        },
         navigationIcon = {
             IconButton(
                 onClick = onBack,
@@ -150,7 +155,7 @@ private fun AppBar(isEditing: Boolean, onBack: () -> Unit) {
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Default.ArrowBack,
-                    contentDescription = "Volver"
+                    contentDescription = stringResource(R.string.action_back)
                 )
             }
         }
@@ -162,7 +167,7 @@ private fun Body(
     addVehicleViewModel: AddVehicleViewModel,
     state: AddVehicleDataUiState,
     saving: Boolean,
-    saveError: String?
+    @StringRes saveErrorRes: Int?
 ) {
     val imagePicker = galleryLauncher { uri ->
         addVehicleViewModel._onVehicleImageChange(uri.toString())
@@ -207,7 +212,12 @@ private fun Body(
                         disabledContentColor = Color.Transparent
                     )
                 ) {
-                    Text(if (state.vehicleImage == null) "Añadir foto" else "Eliminar foto")
+                    val actionRes = if (state.vehicleImage == null) {
+                        R.string.vehicle_photo_add_action
+                    } else {
+                        R.string.vehicle_photo_remove_action
+                    }
+                    Text(stringResource(actionRes))
                 }
 
                 CameraButton(addVehicleViewModel)
@@ -216,7 +226,7 @@ private fun Body(
 
         HorizontalDivider(Modifier, DividerDefaults.Thickness, colorResource(R.color.appColor))
 
-        AddVehicleForm(addVehicleViewModel, state, saving, saveError)
+        AddVehicleForm(addVehicleViewModel, state, saving, saveErrorRes)
     }
 }
 
@@ -254,7 +264,7 @@ private fun LoadImageVehicle(
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "Foto del vehículo",
+                    contentDescription = stringResource(R.string.vehicle_photo_description),
                     modifier = Modifier.size(size),
                     contentScale = ContentScale.Crop
                 )
@@ -262,7 +272,7 @@ private fun LoadImageVehicle(
                 // fallback si no se pudo decodificar
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.add_photo_alternate_24px),
-                    contentDescription = "Cámara",
+                    contentDescription = stringResource(R.string.camera_description),
                     modifier = Modifier.size(size),
                     tint = colorResource(R.color.appColor)
                 )
@@ -271,7 +281,7 @@ private fun LoadImageVehicle(
             // fallback si no hay imagen
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.add_photo_alternate_24px),
-                contentDescription = "Cámara",
+                contentDescription = stringResource(R.string.camera_description),
                 modifier = Modifier.size(size),
                 tint = colorResource(R.color.appColor)
             )
@@ -284,18 +294,18 @@ private fun AddVehicleForm(
     addVehicleViewModel: AddVehicleViewModel,
     state: AddVehicleDataUiState,
     saving: Boolean,
-    saveError: String?
+    @StringRes saveErrorRes: Int?
 ) {
     var vehicleNameFieldIsTouched by rememberSaveable { mutableStateOf(false) }
     var vehicleModelFieldIsTouched by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = state.vehicleName,
         onValueChange = { addVehicleViewModel._onVehicleNameChange(it) },
-        label = { Text("Marca") },
+        label = { Text(stringResource(R.string.vehicle_brand_label)) },
         leadingIcon = {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.directions_car_24px),
-                contentDescription = "Car icon"
+                contentDescription = stringResource(R.string.vehicle_icon_description)
             )
         },
         modifier = Modifier
@@ -311,7 +321,7 @@ private fun AddVehicleForm(
         supportingText = {
             if (addVehicleViewModel.vehicleNameHasError && vehicleNameFieldIsTouched) {
                 Text(
-                    text = "El nombre del vehículo no puede estar vacío",
+                    text = stringResource(R.string.vehicle_name_required),
                     color = Color.Red
                 )
             }
@@ -321,11 +331,11 @@ private fun AddVehicleForm(
     OutlinedTextField(
         value = state.vehicleBrand,
         onValueChange = { addVehicleViewModel._onVehicleBrandChange(it) },
-        label = { Text("Modelo") },
+        label = { Text(stringResource(R.string.vehicle_model_label)) },
         leadingIcon = {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.car_tag_24px),
-                contentDescription = "Car icon"
+                contentDescription = stringResource(R.string.vehicle_icon_description)
             )
         },
         modifier = Modifier.fillMaxWidth()
@@ -340,7 +350,7 @@ private fun AddVehicleForm(
         supportingText = {
             if (addVehicleViewModel.vehicleModelHasError && vehicleModelFieldIsTouched) {
                 Text(
-                    text = "El modelo del vehículo no puede estar vacío",
+                    text = stringResource(R.string.vehicle_model_required),
                     color = Color.Red
                 )
             }
@@ -357,7 +367,7 @@ private fun AddVehicleForm(
             modifier = Modifier.weight(1f),
             value = state.vehicleYear,
             onValueChange = { addVehicleViewModel._onVehicleYearChange(it) },
-            label = "Año",
+            label = stringResource(R.string.vehicle_year_label),
             hasError = addVehicleViewModel.vehicleYearHasError
         )
 
@@ -365,7 +375,7 @@ private fun AddVehicleForm(
             modifier = Modifier.weight(1f),
             value = state.vehicleRevision,
             onValueChange = { addVehicleViewModel._onVehicleRevisionChange(it) },
-            label = "ITV",
+            label = stringResource(R.string.vehicle_inspection_label),
             hasError = addVehicleViewModel.vehicleRevisionHasError
         )
     }
@@ -373,14 +383,14 @@ private fun AddVehicleForm(
     OutlinedTextField(
         value = state.vehicleOthers,
         onValueChange = { addVehicleViewModel._onVehicleOthersChange(it) },
-        label = { Text("Notas") },
+        label = { Text(stringResource(R.string.field_notes)) },
         modifier = Modifier.fillMaxWidth(),
         minLines = 3,
         colors = CustomOutlinedTextField.outlinedTextFieldColorsForm(),
     )
 
-    if (saveError != null) {
-        Text(saveError, color = MaterialTheme.colorScheme.error)
+    if (saveErrorRes != null) {
+        Text(stringResource(saveErrorRes), color = MaterialTheme.colorScheme.error)
     }
 
     FilledTonalButton(
@@ -404,9 +414,9 @@ private fun AddVehicleForm(
             )
             Text(
                 when {
-                    saving -> "Guardando…"
-                    addVehicleViewModel.isEditing -> "Guardar cambios"
-                    else -> "Añadir vehículo"
+                    saving -> stringResource(R.string.action_saving)
+                    addVehicleViewModel.isEditing -> stringResource(R.string.action_save_changes)
+                    else -> stringResource(R.string.vehicle_add_action)
                 }
             )
         }
@@ -423,7 +433,7 @@ fun CameraButton(addVehicleViewModel: AddVehicleViewModel) {
         if (isGranted) {
             addVehicleViewModel.onCameraOpen()
         } else {
-            Toast.makeText(context, "Permiso de cámara denegado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.camera_permission_denied, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -470,7 +480,7 @@ fun CameraButton(addVehicleViewModel: AddVehicleViewModel) {
     ) {
         Icon(
             imageVector = ImageVector.vectorResource(R.drawable.photo_camera_24px),
-            contentDescription = "Abrir cámara"
+            contentDescription = stringResource(R.string.camera_open_action)
         )
     }
 }

@@ -1,8 +1,10 @@
 package com.mimc_software.vgarageandroid.addMaintenance.ui
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mimc_software.vgarageandroid.R
 import com.mimc_software.vgarageandroid.addMaintenance.domain.AddMaintenanceResult
 import com.mimc_software.vgarageandroid.addMaintenance.domain.AddMaintenanceUseCase
 import com.mimc_software.vgarageandroid.addMaintenance.domain.UpdateMaintenanceUseCase
@@ -24,7 +26,7 @@ import kotlinx.coroutines.launch
 
 sealed interface AddMaintenanceUiState {
     data object Loading : AddMaintenanceUiState
-    data class Unavailable(val message: String) : AddMaintenanceUiState
+    data class Unavailable(@StringRes val messageRes: Int) : AddMaintenanceUiState
 
     data class Form(
         val mode: MaintenanceMode,
@@ -34,7 +36,7 @@ sealed interface AddMaintenanceUiState {
         val price: String = "",
         val notes: String = "",
         val isSaving: Boolean = false,
-        val saveError: String? = null,
+        @StringRes val saveErrorRes: Int? = null,
     ) : AddMaintenanceUiState {
         val canEdit: Boolean get() = mode != MaintenanceMode.VIEW && !isSaving
         val titleHasError: Boolean get() = title.isBlank() || title.any { it in '0'..'9' }
@@ -78,7 +80,7 @@ class AddMaintenanceViewModel @Inject constructor(
     }
 
     private fun invalidArguments() {
-        _uiState.value = AddMaintenanceUiState.Unavailable("No se pudo abrir el mantenimiento.")
+        _uiState.value = AddMaintenanceUiState.Unavailable(R.string.maintenance_open_error)
     }
 
     private fun loadMaintenance(id: String, mode: MaintenanceMode) {
@@ -87,7 +89,7 @@ class AddMaintenanceViewModel @Inject constructor(
                 is GetMaintenanceResult.Success -> {
                     val maintenance = result.maintenance
                     if (maintenance == null || maintenance.vehicleId != vehicleId) {
-                        AddMaintenanceUiState.Unavailable("No se encontró el mantenimiento de este vehículo.")
+                        AddMaintenanceUiState.Unavailable(R.string.maintenance_not_found_for_vehicle)
                     } else {
                         AddMaintenanceUiState.Form(
                             mode = mode,
@@ -100,7 +102,7 @@ class AddMaintenanceViewModel @Inject constructor(
                     }
                 }
                 is GetMaintenanceResult.Error ->
-                    AddMaintenanceUiState.Unavailable("No se pudo cargar el mantenimiento.")
+                    AddMaintenanceUiState.Unavailable(R.string.maintenance_load_error)
             }
         }
     }
@@ -117,7 +119,7 @@ class AddMaintenanceViewModel @Inject constructor(
 
     private fun changeForm(update: AddMaintenanceUiState.Form.() -> AddMaintenanceUiState.Form) {
         val form = _uiState.value as? AddMaintenanceUiState.Form ?: return
-        if (form.canEdit) _uiState.value = form.update().copy(saveError = null)
+        if (form.canEdit) _uiState.value = form.update().copy(saveErrorRes = null)
     }
 
     @OptIn(ExperimentalUuidApi::class)
@@ -141,13 +143,13 @@ class AddMaintenanceViewModel @Inject constructor(
             vehicleId = vehicleId,
         )
 
-        _uiState.value = form.copy(isSaving = true, saveError = null)
+        _uiState.value = form.copy(isSaving = true, saveErrorRes = null)
         viewModelScope.launch {
             val error = when (form.mode) {
                 MaintenanceMode.CREATE -> when (addMaintenanceUseCase(maintenance)) {
                     is AddMaintenanceResult.Success -> null
-                    AddMaintenanceResult.Duplicate -> "El mantenimiento ya existe."
-                    is AddMaintenanceResult.Error -> "No se pudo guardar el mantenimiento."
+                    AddMaintenanceResult.Duplicate -> R.string.maintenance_already_exists
+                    is AddMaintenanceResult.Error -> R.string.maintenance_save_error
                 }
                 MaintenanceMode.EDIT -> updateMaintenance(maintenance)
                 MaintenanceMode.VIEW -> return@launch
@@ -156,18 +158,19 @@ class AddMaintenanceViewModel @Inject constructor(
             if (error == null) {
                 _saved.send(Unit)
             } else {
-                _uiState.value = form.copy(saveError = error)
+                _uiState.value = form.copy(saveErrorRes = error)
             }
         }
     }
 
-    private suspend fun updateMaintenance(maintenance: MaintenanceModel): String? {
+    @StringRes
+    private suspend fun updateMaintenance(maintenance: MaintenanceModel): Int? {
         return try {
-            if (updateMaintenanceUseCase(maintenance)) null else "El mantenimiento ya no existe."
+            if (updateMaintenanceUseCase(maintenance)) null else R.string.maintenance_missing
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            "No se pudo guardar el mantenimiento."
+            R.string.maintenance_save_error
         }
     }
 }

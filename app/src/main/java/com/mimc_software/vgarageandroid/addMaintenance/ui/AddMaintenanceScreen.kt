@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -75,15 +76,18 @@ fun AddMaintenanceScreen(
             title = {
                 Text(
                     when (addMaintenanceViewModel.mode) {
-                        MaintenanceMode.CREATE -> "Nuevo mantenimiento"
-                        MaintenanceMode.EDIT -> "Editar mantenimiento"
-                        MaintenanceMode.VIEW, null -> "Mantenimiento"
+                        MaintenanceMode.CREATE -> stringResource(R.string.maintenance_create_title)
+                        MaintenanceMode.EDIT -> stringResource(R.string.maintenance_edit_title)
+                        MaintenanceMode.VIEW, null -> stringResource(R.string.maintenance_title)
                     }
                 )
             },
             navigationIcon = {
                 IconButton(onClick = onBack, enabled = !isSaving) {
-                    Icon(Icons.AutoMirrored.Default.ArrowBack, contentDescription = "Volver")
+                    Icon(
+                        Icons.AutoMirrored.Default.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back)
+                    )
                 }
             },
         )
@@ -99,7 +103,7 @@ fun AddMaintenanceScreen(
                 }
                 is AddMaintenanceUiState.Unavailable -> {
                     Text(
-                        text = currentState.message,
+                        text = stringResource(currentState.messageRes),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(24.dp),
                     )
@@ -134,7 +138,7 @@ private fun AddMaintenanceForm(
         OutlinedTextField(
             value = state.title,
             onValueChange = viewModel::onMaintenanceTitleChange,
-            label = { Text("Título del mantenimiento") },
+            label = { Text(stringResource(R.string.maintenance_name_label)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { if (state.canEdit && it.isFocused) titleTouched = true },
@@ -143,12 +147,12 @@ private fun AddMaintenanceForm(
             colors = fieldColors,
             isError = showTitleError,
             supportingText = if (showTitleError) {
-                { Text("Introduce un título sin números.") }
+                { Text(stringResource(R.string.maintenance_name_invalid)) }
             } else null,
         )
 
         HorizontalDivider(color = colorResource(R.color.appColor))
-        Text("Datos del mantenimiento", color = colorResource(R.color.appColor))
+        Text(stringResource(R.string.maintenance_data_title), color = colorResource(R.color.appColor))
         DropDownMaintenanceMenu(
             selectedMaintenance = state.type,
             onMaintenanceSelected = viewModel::onMaintenanceTypeChange,
@@ -161,14 +165,14 @@ private fun AddMaintenanceForm(
                 .onFocusChanged { if (state.canEdit && it.isFocused) dateTouched = true },
             value = state.date,
             onValueChange = viewModel::onMaintenanceDateChange,
-            label = "Fecha",
+            label = stringResource(R.string.maintenance_date_label),
             hasError = state.canEdit && dateTouched && state.date == null,
             editable = state.canEdit,
         )
         OutlinedTextField(
             value = state.price,
             onValueChange = viewModel::onMaintenancePriceChange,
-            label = { Text("Precio") },
+            label = { Text(stringResource(R.string.maintenance_price_label)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { if (state.canEdit && it.isFocused) priceTouched = true },
@@ -178,26 +182,26 @@ private fun AddMaintenanceForm(
             trailingIcon = {
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.euro_24),
-                    contentDescription = "Euros",
+                    contentDescription = stringResource(R.string.maintenance_currency_description),
                     tint = colorResource(R.color.appColor),
                 )
             },
             isError = showPriceError,
             supportingText = if (showPriceError) {
-                { Text("El valor del precio debe ser válido.") }
+                { Text(stringResource(R.string.maintenance_price_invalid)) }
             } else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
         OutlinedTextField(
             value = state.notes,
             onValueChange = viewModel::onMaintenanceNotesChange,
-            label = { Text("Notas") },
+            label = { Text(stringResource(R.string.field_notes)) },
             modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp),
             readOnly = !state.canEdit,
             colors = fieldColors,
         )
 
-        state.saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.saveErrorRes?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         if (state.mode != MaintenanceMode.VIEW) {
             FilledTonalButton(
                 onClick = viewModel::onSave,
@@ -218,9 +222,9 @@ private fun AddMaintenanceForm(
                     )
                     Text(
                         when {
-                            state.isSaving -> "Guardando…"
-                            state.mode == MaintenanceMode.EDIT -> "Guardar cambios"
-                            else -> "Añadir mantenimiento"
+                            state.isSaving -> stringResource(R.string.action_saving)
+                            state.mode == MaintenanceMode.EDIT -> stringResource(R.string.action_save_changes)
+                            else -> stringResource(R.string.maintenance_add_action)
                         }
                     )
                 }

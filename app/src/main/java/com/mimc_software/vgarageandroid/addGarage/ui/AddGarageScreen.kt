@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +72,7 @@ fun AddGarageScreen(
             modifier = modifier
                 .align(Alignment.CenterHorizontally)
                 .weight(0.1f),
-            text = "Introduce los datos para crear tu garaje.",
+            text = stringResource(R.string.garage_creation_intro),
             fontSize = 20.sp,
             color = colorResource(R.color.appColor),
             fontWeight = FontWeight.Bold
@@ -82,7 +83,7 @@ fun AddGarageScreen(
             singleLine = true,
             maxLines = 1,
             modifier = modifier.align(Alignment.CenterHorizontally),
-            placeholder = { Text("Nombre del garaje ...") },
+            placeholder = { Text(stringResource(R.string.garage_name_placeholder)) },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent
@@ -92,7 +93,7 @@ fun AddGarageScreen(
             modifier = modifier
                 .align(Alignment.CenterHorizontally)
                 .weight(0.1f),
-            text = "¿Qué hace vGarage?",
+            text = stringResource(R.string.garage_features_title),
             fontSize = 20.sp,
             color = colorResource(R.color.appColor),
             fontWeight = FontWeight.Bold
@@ -100,7 +101,7 @@ fun AddGarageScreen(
         Carousel(modifier = modifier.weight(0.3f))
         Text(
             modifier = modifier.align(Alignment.CenterHorizontally),
-            text = "Ten un listado de los mantenimientos",
+            text = stringResource(R.string.garage_maintenance_feature),
             color = colorResource(R.color.appColor),
             fontWeight = FontWeight.Bold
         )
@@ -119,7 +120,7 @@ fun AppBar(navigationController: NavHostController) {
             containerColor = colorResource(R.color.appColor),
             titleContentColor = colorResource(R.color.textWhite),
         ), title = {
-            Text("Nuevo Garaje")
+            Text(stringResource(R.string.garage_create_title))
         }, navigationIcon = {
             IconButton(
                 onClick = { navigationController.navigate("landing") }, colors = IconButtonColors(
@@ -129,7 +130,10 @@ fun AppBar(navigationController: NavHostController) {
                     disabledContentColor = colorResource(R.color.textWhite)
                 )
             ) {
-                Icon(imageVector = Icons.AutoMirrored.Default.ArrowBack, contentDescription = "")
+                Icon(
+                    imageVector = Icons.AutoMirrored.Default.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back)
+                )
             }
         })
 }
@@ -151,7 +155,7 @@ fun Carousel(modifier: Modifier) {
                         else -> R.drawable.girl_location
                     }
                 ),
-                contentDescription = "",
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -174,6 +178,6 @@ fun AddGarageButton(garageName: String, modifier: Modifier, onAddGarage: (String
             disabledContentColor = Color.White
         )
     ) {
-        Text(text = "Abrir garaje")
+        Text(text = stringResource(R.string.garage_create_action))
     }
 }

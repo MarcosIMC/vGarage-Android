@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import com.mimc_software.vgarageandroid.R
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -44,9 +46,9 @@ fun DatePickerFieldToModal(
         value = value?.format(dateFormatter).orEmpty(),
         onValueChange = {},
         label = { Text(label) },
-        placeholder = { Text("MM/DD/YYYY") },
+        placeholder = { Text(stringResource(R.string.date_input_placeholder)) },
         trailingIcon = if (editable) {
-            { Icon(Icons.Default.DateRange, contentDescription = "Select date") }
+            { Icon(Icons.Default.DateRange, contentDescription = stringResource(R.string.date_picker_description)) }
         } else null,
         modifier = if (editable) {
             modifier.pointerInput(Unit) {
@@ -66,7 +68,7 @@ fun DatePickerFieldToModal(
         isError = hasError ?: false,
         supportingText = {
             if (hasError == true) {
-                Text("Debe introducir una fecha correcta.", color = Color.Red)
+                Text(stringResource(R.string.date_input_invalid), color = Color.Red)
             }
 
         }
@@ -99,12 +101,12 @@ fun DatePickerModal(
                 onDateSelected(datePickerState.getSelectedDate())
                 onDismiss()
             }) {
-                Text("OK")
+                Text(stringResource(R.string.date_picker_confirm))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.date_picker_cancel))
             }
         }
     ) {

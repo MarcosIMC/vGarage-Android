@@ -32,4 +32,104 @@
     <string name="title_dialog">Notas del vehículo</string>
     <string name="description_dialog">Estas son las notas guardadas para el vehículo</string>
     <string name="close_text_dialog">Cerrar</string>
+
+    <!-- Acciones y campos comunes -->
+    <string name="action_back">Volver</string>
+    <string name="action_add">Añadir</string>
+    <string name="action_saving">Guardando…</string>
+    <string name="action_save_changes">Guardar cambios</string>
+    <string name="field_notes">Notas</string>
+    <string name="app_logo_description">app logo</string>
+    <string name="settings_options_description">Settings options</string>
+
+    <!-- Garaje -->
+    <string name="garage_creation_intro">Introduce los datos para crear tu garaje.</string>
+    <string name="garage_name_placeholder">Nombre del garaje ...</string>
+    <string name="garage_features_title">¿Qué hace vGarage?</string>
+    <string name="garage_maintenance_feature">Ten un listado de los mantenimientos</string>
+    <string name="garage_create_title">Nuevo Garaje</string>
+    <string name="garage_create_action">Abrir garaje</string>
+    <string name="garage_create_error">No se pudo crear el garaje.</string>
+    <string name="garage_already_exists">El garaje ya existe.</string>
+
+    <!-- Vehículos -->
+    <string name="vehicle_edit_title">Editar vehículo</string>
+    <string name="vehicle_create_title">Nuevo vehículo</string>
+    <string name="vehicle_photo_add_action">Añadir foto</string>
+    <string name="vehicle_photo_remove_action">Eliminar foto</string>
+    <string name="vehicle_photo_description">Foto del vehículo</string>
+    <string name="camera_description">Cámara</string>
+    <string name="vehicle_brand_label">Marca</string>
+    <string name="vehicle_icon_description">Car icon</string>
+    <string name="vehicle_name_required">El nombre del vehículo no puede estar vacío</string>
+    <string name="vehicle_model_label">Modelo</string>
+    <string name="vehicle_model_required">El modelo del vehículo no puede estar vacío</string>
+    <string name="vehicle_year_label">Año</string>
+    <string name="vehicle_inspection_label">ITV</string>
+    <string name="vehicle_add_action">Añadir vehículo</string>
+    <string name="camera_open_action">Abrir cámara</string>
+    <string name="camera_permission_denied">Permiso de cámara denegado</string>
+    <string name="vehicle_wrong_garage">El vehículo no pertenece a este garaje.</string>
+    <string name="vehicle_missing">El vehículo ya no existe.</string>
+    <string name="vehicle_load_error">No se pudo cargar el vehículo.</string>
+    <string name="vehicle_updated">El vehículo se actualizó correctamente.</string>
+    <string name="vehicle_save_error">No se pudo guardar el vehículo.</string>
+    <string name="vehicle_added">El vehículo se añadió correctamente.</string>
+    <string name="vehicle_already_exists">El vehículo ya existe.</string>
+    <string name="vehicles_load_error">No se pudieron obtener los vehículos.</string>
+    <string name="vehicle_deleted">El vehículo se eliminó correctamente.</string>
+    <string name="vehicle_no_longer_in_garage">El vehículo ya no está en este garaje.</string>
+    <string name="vehicle_delete_error">No se pudo eliminar el vehículo.</string>
+    <string name="vehicles_empty">No hay vehículos, añade uno para que aparezca aquí</string>
+    <string name="vehicle_image_description">Vehicle Image</string>
+    <string name="back_to_garage_description">Vuelta a main</string>
+    <string name="vehicle_notes_empty">Este vehículo todavía no tiene notas.</string>
+    <string name="vehicle_year_value">Año: %1$s</string>
+    <string name="vehicle_inspection_value">ITV: %1$s</string>
+    <string name="vehicle_details_load_error">Error: No se pudieron obtener los detalles del vehículo.</string>
+
+    <!-- Mantenimiento -->
+    <string name="maintenance_create_title">Nuevo mantenimiento</string>
+    <string name="maintenance_edit_title">Editar mantenimiento</string>
+    <string name="maintenance_title">Mantenimiento</string>
+    <string name="maintenance_name_label">Título del mantenimiento</string>
+    <string name="maintenance_name_invalid">Introduce un título sin números.</string>
+    <string name="maintenance_data_title">Datos del mantenimiento</string>
+    <string name="maintenance_date_label">Fecha</string>
+    <string name="maintenance_price_label">Precio</string>
+    <string name="maintenance_currency_description">Euros</string>
+    <string name="maintenance_price_invalid">El valor del precio debe ser válido.</string>
+    <string name="maintenance_add_action">Añadir mantenimiento</string>
+    <string name="maintenance_open_error">No se pudo abrir el mantenimiento.</string>
+    <string name="maintenance_not_found_for_vehicle">No se encontró el mantenimiento de este vehículo.</string>
+    <string name="maintenance_load_error">No se pudo cargar el mantenimiento.</string>
+    <string name="maintenance_already_exists">El mantenimiento ya existe.</string>
+    <string name="maintenance_save_error">No se pudo guardar el mantenimiento.</string>
+    <string name="maintenance_missing">El mantenimiento ya no existe.</string>
+    <string name="maintenance_type_lights">Luces</string>
+    <string name="maintenance_type_oil">Aceite</string>
+    <string name="maintenance_type_tires">Neumáticos</string>
+    <string name="maintenance_type_liquids">Líquidos</string>
+    <string name="maintenance_type_brakes">Frenos</string>
+    <string name="maintenance_type_engine">Motor</string>
+    <string name="maintenance_type_suspension">Suspensión</string>
+    <string name="maintenance_type_others">Otros</string>
+    <string name="maintenance_type_label">Tipo de Mantenimiento</string>
+
+    <!-- Fechas -->
+    <string name="date_input_placeholder" translatable="false">MM/DD/YYYY</string>
+    <string name="date_picker_description">Select date</string>
+    <string name="date_input_invalid">Debe introducir una fecha correcta.</string>
+    <string name="date_picker_confirm">OK</string>
+    <string name="date_picker_cancel">Cancel</string>
+
+    <!-- Aparcamiento -->
+    <string name="parking_title">Estacionamiento</string>
+    <string name="parking_load_error">No se pudo cargar el aparcamiento.</string>
+    <string name="parking_data_title">Datos del aparcamiento</string>
+    <string name="parking_floor_label">Planta</string>
+    <string name="parking_space_label">Plaza</string>
+    <string name="parking_color_label">Color</string>
+    <string name="parking_save_action">Guardar aparcamiento</string>
+    <string name="parking_save_error">No se pudo guardar el aparcamiento.</string>
 </resources>
