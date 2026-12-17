@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -163,10 +164,11 @@ private fun Body(
     saving: Boolean,
     saveError: String?
 ) {
-    val galleryLauncher = galleryLauncher { uri ->
-        if (uri != null) {
-            addVehicleViewModel._onVehicleImageChange(uri.toString())
-        }
+    val imagePicker = galleryLauncher { uri ->
+        addVehicleViewModel._onVehicleImageChange(uri.toString())
+    }
+    val pickImage = {
+        imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
     Column(
@@ -180,7 +182,7 @@ private fun Body(
             LoadImageVehicle(
                 imageUriString = state.vehicleImage,
                 modifier = Modifier.size(120.dp),
-                addVehicleViewModel = addVehicleViewModel
+                onPickImage = pickImage
             )
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -192,7 +194,7 @@ private fun Body(
                 ElevatedButton(
                     onClick = {
                         if (state.vehicleImage == null) {
-                            galleryLauncher.launch("image/*")
+                            pickImage()
                         } else {
                             addVehicleViewModel._onVehicleImageChange(null)
                         }
@@ -219,29 +221,20 @@ private fun Body(
 }
 
 @Composable
-fun LoadImageVehicle(
+private fun LoadImageVehicle(
     imageUriString: String?,
     modifier: Modifier = Modifier,
-    addVehicleViewModel: AddVehicleViewModel,
+    onPickImage: () -> Unit,
     size: Dp = 100.dp,
     borderColor: Color = colorResource(R.color.appColor),
     borderWidth: Dp = 3.dp
 ) {
-
-    val galleryLauncher = galleryLauncher { uri ->
-        if (uri != null) {
-            addVehicleViewModel._onVehicleImageChange(uri.toString())
-        }
-    }
-
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .border(borderWidth, borderColor, CircleShape)
-            .clickable {
-                galleryLauncher.launch("image/*")
-            },
+            .clickable(onClick = onPickImage),
         contentAlignment = Alignment.Center
     ) {
         if (!imageUriString.isNullOrEmpty()) {

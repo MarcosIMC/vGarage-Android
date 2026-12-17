@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Card
@@ -54,9 +55,11 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -449,6 +452,8 @@ fun VehicleMaintenance(vehicle: VehicleModel, uiState: VehicleMaintenanceUiState
 
 @Composable
 fun LoadHeaderDataVehicle(vehicle: VehicleModel) {
+    var showNotes by rememberSaveable(vehicle.uid) { mutableStateOf(false) }
+
     Row(Modifier
         .fillMaxWidth()
         .height(100.dp),
@@ -474,15 +479,55 @@ fun LoadHeaderDataVehicle(vehicle: VehicleModel) {
             Text("Año: ${vehicle.year}")
             Text("ITV: ${vehicle.revision}")
 
-            IconButton(onClick = { /* Acción para mostrar notas */ }) {
-                Icon(
-                    imageVector = Icons.Filled.Info,
-                    contentDescription = "Notas",
-                    tint = colorResource(R.color.appColor)
-                )
+            if (vehicle.others.isNotBlank()) {
+                IconButton(onClick = { showNotes = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = "Notas",
+                        tint = colorResource(R.color.appColor)
+                    )
+                }
             }
         }
     }
+
+    if (showNotes) {
+        VehicleNotesDialog(
+            notes = vehicle.others,
+            onDismiss = { showNotes = false }
+        )
+    }
+}
+
+@Composable
+private fun VehicleNotesDialog(notes: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.title_dialog)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.description_dialog))
+                HorizontalDivider()
+
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = notes.ifBlank { "Este vehículo todavía no tiene notas." },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(12.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.close_text_dialog)) }
+        }
+    )
 }
 
 @Composable
