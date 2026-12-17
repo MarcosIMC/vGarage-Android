@@ -17,4 +17,9 @@
 
     <!-- Maintenance Details text -->
     <string name="empty_maintenance_data_text">No hay mantenimientos aún para este vehículo.</string>
+
+    <!-- ListItemComponent text -->
+    <string name="moreActionsDescription">Más acciones</string>
+    <string name="editAction">Editar</string>
+    <string name="deleteAction">Eliminar</string>
 </resources>
